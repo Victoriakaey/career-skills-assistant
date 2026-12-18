@@ -1,0 +1,12 @@
+[
+  {"id": "C01", "title": "SQL Fundamentals", "description": "Write queries, joins and aggregations on real business data.", "skills_taught": ["sql"], "level": "Beginner", "duration_weeks": 3, "prerequisites": []},
+  {"id": "C02", "title": "Data Modeling Essentials", "description": "Design star schemas and normalised tables for analytics.", "skills_taught": ["data-modeling"], "level": "Intermediate", "duration_weeks": 3, "prerequisites": ["C01"]},
+  {"id": "C03", "title": "Python for Data", "description": "Python basics, pandas and scripting for everyday data tasks.", "skills_taught": ["python"], "level": "Beginner", "duration_weeks": 4, "prerequisites": []},
+  {"id": "C04", "title": "Applied Statistics", "description": "Distributions, hypothesis tests and regression with worked examples.", "skills_taught": ["statistics"], "level": "Beginner", "duration_weeks": 4, "prerequisites": []},
+  {"id": "C05", "title": "Machine Learning Foundations", "description": "Train, evaluate and compare supervised learning models.", "skills_taught": ["machine-learning"], "level": "Intermediate", "duration_weeks": 6, "prerequisites": ["C03", "C04"]},
+  {"id": "C06", "title": "Pipelines with Airflow", "description": "Schedule, retry and monitor data pipelines with Airflow.", "skills_taught": ["airflow"], "level": "Intermediate", "duration_weeks": 3, "prerequisites": ["C03"]},
+  {"id": "C07", "title": "MLOps in Production", "description": "Package, deploy and monitor models with CI/CD.", "skills_taught": ["mlops"], "level": "Advanced", "duration_weeks": 4, "prerequisites": ["C05"]},
+  {"id": "C08", "title": "dbt in Practice", "description": "Build tested SQL transformations and documentation with dbt.", "skills_taught": ["dbt"], "level": "Intermediate", "duration_weeks": 2, "prerequisites": ["C01"]},
+  {"id": "C09", "title": "Cloud Basics", "description": "Storage, compute and managed services on a major cloud platform.", "skills_taught": ["cloud"], "level": "Beginner", "duration_weeks": 2, "prerequisites": []},
+  {"id": "C10", "title": "Data Storytelling and Visualisation", "description": "Present findings with clear charts and a narrative leaders can act on.", "skills_taught": ["data-storytelling", "tableau"], "level": "Beginner", "duration_weeks": 2, "prerequisites": []}
+]

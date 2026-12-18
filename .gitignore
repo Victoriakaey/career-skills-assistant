@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Runtime state (enrollments, feedback) - created from data/ at startup, never committed
+.state/
+
+# Traces are regenerated on every run; curated test results live in results/
+traces/
+
+# Secrets
+.env
+
+# Local tooling
+.siltpoke/
+.DS_Store
+
+# The assignment brief is marked confidential
+*.pdf

@@ -1,0 +1,21 @@
+[
+  {"id": "sql", "name": "SQL", "category": "Data", "description": "Querying and transforming data in relational databases.", "roles": ["J02", "J03", "J04"]},
+  {"id": "python", "name": "Python", "category": "Engineering", "description": "General-purpose programming language used for data work and automation.", "roles": ["J01", "J02", "J04"]},
+  {"id": "excel", "name": "Excel", "category": "Tools", "description": "Spreadsheet analysis, formulas and pivot tables.", "roles": []},
+  {"id": "tableau", "name": "Tableau", "category": "Tools", "description": "Building interactive dashboards and charts.", "roles": []},
+  {"id": "data-storytelling", "name": "Data Storytelling", "category": "Business", "description": "Turning analysis into a clear narrative for decision makers.", "roles": ["J03"]},
+  {"id": "statistics", "name": "Statistics", "category": "Data", "description": "Probability, hypothesis testing and regression.", "roles": ["J01"]},
+  {"id": "machine-learning", "name": "Machine Learning", "category": "Machine Learning", "description": "Training and evaluating predictive models.", "roles": ["J01"]},
+  {"id": "mlops", "name": "MLOps", "category": "Machine Learning", "description": "Deploying, monitoring and maintaining models in production.", "roles": ["J01"]},
+  {"id": "cloud", "name": "Cloud", "category": "Engineering", "description": "Using cloud platforms for storage, compute and managed services.", "roles": ["J01", "J02"]},
+  {"id": "airflow", "name": "Airflow", "category": "Engineering", "description": "Scheduling and orchestrating data pipelines.", "roles": ["J02"]},
+  {"id": "dbt", "name": "dbt", "category": "Data", "description": "Building tested, version-controlled SQL transformations.", "roles": ["J04"]},
+  {"id": "data-modeling", "name": "Data Modeling", "category": "Data", "description": "Designing tables and relationships for analytics and applications.", "roles": ["J02", "J04"]},
+  {"id": "git", "name": "Git", "category": "Tools", "description": "Version control and collaborative code review.", "roles": []},
+  {"id": "agile", "name": "Agile", "category": "Business", "description": "Iterative planning and delivery in short cycles.", "roles": ["J03"]},
+  {"id": "stakeholder-communication", "name": "Stakeholder Communication", "category": "Business", "description": "Aligning teams and leaders on goals, trade-offs and progress.", "roles": ["J03"]},
+  {"id": "roadmapping", "name": "Roadmapping", "category": "Business", "description": "Prioritising and sequencing product work over quarters.", "roles": ["J03"]},
+  {"id": "seo", "name": "SEO", "category": "Marketing", "description": "Improving how content ranks in search engines.", "roles": ["J05"]},
+  {"id": "copywriting", "name": "Copywriting", "category": "Marketing", "description": "Writing persuasive marketing and product copy.", "roles": ["J05"]},
+  {"id": "campaign-management", "name": "Campaign Management", "category": "Marketing", "description": "Planning, running and measuring marketing campaigns.", "roles": ["J05"]}
+]

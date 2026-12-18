@@ -1,0 +1,26 @@
+[
+  {
+    "id": "E001",
+    "name": "Maya Lin",
+    "current_role": "Data Analyst",
+    "skills": ["sql", "excel", "tableau", "data-storytelling"],
+    "completed_courses": ["C01"],
+    "career_interest": "Data engineering: building the pipelines behind our dashboards."
+  },
+  {
+    "id": "E002",
+    "name": "Priya Shah",
+    "current_role": "Software Engineer",
+    "skills": ["python", "git", "cloud", "sql"],
+    "completed_courses": ["C03", "C09"],
+    "career_interest": "Machine learning: moving into a role that ships ML models."
+  },
+  {
+    "id": "E003",
+    "name": "Daniel Okafor",
+    "current_role": "Project Coordinator",
+    "skills": ["agile", "stakeholder-communication", "excel"],
+    "completed_courses": [],
+    "career_interest": "Product management for data products."
+  }
+]
