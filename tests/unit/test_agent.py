@@ -99,14 +99,14 @@ def test_approval_lets_the_model_enroll(make_session, store):
     result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])
     assert [s["action"] for s in result.trace.steps if s["type"] == "user_action"] == ["approve_enrollment"]
     assert [e["course_id"] for e in store.enrollments()] == ["C03"]
-    assert result.approved_not_enrolled == []
+    assert result.approved_not_enrolled == {}
 
 
 def test_approved_course_the_model_skipped_is_reported_and_expires(make_session, store):
     session = make_session()
     model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"})), text("Done."))
     result = Agent(session, chat_fn=model).approve_and_enroll(["C03", "C09"])
-    assert result.approved_not_enrolled == ["C09"]
+    assert result.approved_not_enrolled == {"C09": "The assistant did not try to enroll it."}
     assert session.approved_course_ids == set()   # cannot be used silently later
 
 
@@ -127,3 +127,10 @@ def test_next_turn_sees_numbered_recommendations_not_raw_json(make_session):
     sent = model.received[-1]
     assert "Course 2: C06 Pipelines with Airflow" in sent[1]["content"]
     assert all('"skill_id"' not in m.get("content", "") for m in sent if m["role"] == "assistant")
+
+
+def test_approved_course_blocked_by_a_prerequisite_reports_the_real_reason(make_session, store):
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C06"})), text("Done."))
+    result = Agent(make_session("E001"), chat_fn=model).approve_and_enroll(["C06"])  # needs C03
+    assert result.approved_not_enrolled == {"C06": "C06 requires C03 first."}
+    assert store.enrollments() == []

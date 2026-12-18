@@ -115,3 +115,10 @@ def test_reset_returns_to_seed_state(make_session, store):
     run_tool(session, "enroll_in_course", {"course_id": "C03"})
     store.reset()
     assert store.enrollments() == []
+
+
+def test_feedback_is_stored_and_cleared_by_reset(store):
+    store.add_feedback({"employee_id": "E001", "item_id": "C03", "vote": "up"})
+    assert [f["vote"] for f in store.feedback()] == ["up"]
+    store.reset()
+    assert store.feedback() == []

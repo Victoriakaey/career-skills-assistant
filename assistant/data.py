@@ -48,6 +48,21 @@ class DataStore:
         records = [*self.enrollments(), record]
         self._enrollments_file.write_text(json.dumps(records, indent=2))
 
+    # --- feedback (thumbs up/down per recommended item; collected, not used yet) ---
+
+    @property
+    def _feedback_file(self) -> Path:
+        return self.state_dir / "feedback.jsonl"
+
+    def add_feedback(self, record: dict) -> None:
+        with self._feedback_file.open("a") as f:
+            f.write(json.dumps(record) + "\n")
+
+    def feedback(self) -> list[dict]:
+        if not self._feedback_file.exists():
+            return []
+        return [json.loads(line) for line in self._feedback_file.read_text().splitlines()]
+
     def reset(self) -> None:
         """Back to the seed state: forget every enrollment and feedback entry."""
         for f in self.state_dir.glob("*"):

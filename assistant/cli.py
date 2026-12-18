@@ -31,7 +31,8 @@ def print_turn(result: TurnResult) -> None:
     if result.needs_approval:
         print(f"\n[needs approval] /approve {' '.join(result.needs_approval)}")
     if result.approved_not_enrolled:
-        print(f"\n[warning] approved but not enrolled: {result.approved_not_enrolled}")
+        for cid, reason in result.approved_not_enrolled.items():
+            print(f"\n[warning] not enrolled in {cid}: {reason}")
 
 
 def main() -> None:

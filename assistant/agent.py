@@ -36,7 +36,7 @@ class TurnResult:
     trace: Trace
     failed: bool = False                                          # validation or loop guard gave up
     needs_approval: list[str] = field(default_factory=list)      # model asked to enroll; show the panel
-    approved_not_enrolled: list[str] = field(default_factory=list)  # approved, but the model never enrolled
+    approved_not_enrolled: dict[str, str] = field(default_factory=dict)  # course ID -> why it was not enrolled
 
 
 class Agent:
@@ -77,9 +77,13 @@ class Agent:
         self.session.approve(course_ids)
         result = self.ask(message, trace)
 
-        # Anything still approved was never executed. Report it and drop the approval,
+        # Anything still approved was never executed. Report why, and drop the approval
         # so it cannot be used silently in a later turn.
-        result.approved_not_enrolled = sorted(self.session.approved_course_ids)
+        blocked = {c["args"].get("course_id"): c["result"].get("reason", c["status"])
+                   for c in trace.tool_calls("enroll_in_course") if c["status"] != "executed"}
+        result.approved_not_enrolled = {
+            cid: blocked.get(cid, "The assistant did not try to enroll it.")
+            for cid in sorted(self.session.approved_course_ids)}
         self.session.approved_course_ids.clear()
         return result
 
