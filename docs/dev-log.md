@@ -44,3 +44,19 @@ with a throwaway script (not in this repo) and fake data.
   test runs 3 times and reports a pass rate.
 - Open: the model sometimes cites course IDs as a skill's source; skills should cite
   the job IDs that require them. To be handled by tool descriptions + validation.
+
+---
+
+## 2026-12-18 · Step 2: keyword search ranked the wrong job first
+
+- **Saw:** while checking the queries the model is likely to send, `search_jobs("data engineering")`
+  ranked **J03 Product Manager** first and **J02 Data Engineer** only second-to-last-tied.
+  `"product management"` matched J05's skill *campaign-management* as strongly as J03 *Product Manager*.
+- **Cause:** exact word matching. "engineering" never matched the title word "Engineer", but it did
+  match a passing phrase in J03's description ("work with engineering and business teams").
+  Same for "management" vs "Manager".
+- **Fix:** (1) compare word stems (`snowballstemmer`: engineering/engineer -> `engin`,
+  management/manager -> `manag`); (2) a query word found in the title scores 2, elsewhere 1.
+- **Evidence:** new test `test_word_forms_match_and_title_outranks_description` failed first
+  (`assert 'J03' == 'J02'`), passes after the fix. Rankings after the fix:
+  `data engineering -> J02 (4), J03 (3), J04 (3)`; `product management -> J03 (4), J01 (1), J05 (1)`.

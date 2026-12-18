@@ -1,0 +1,103 @@
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, validate_submission
+
+
+def maya_session(make_session):
+    session = make_session("E001")
+    session.retrieved_ids |= {"J02", "J04", "J05", "C01", "C02", "C03", "C06", "C09"}
+    return session
+
+
+def good_submission(**overrides):
+    sub = {
+        "skills": [
+            {"reason": "J02 and J04 need it", "skill_id": "python", "source_job_ids": ["J02", "J04"]},
+            {"reason": "Core of J02 pipelines", "skill_id": "airflow", "source_job_ids": ["J02"]},
+            {"reason": "J02 runs in the cloud", "skill_id": "cloud", "source_job_ids": ["J02"]},
+        ],
+        "courses": [
+            {"reason": "Teaches Python", "course_id": "C03"},
+            {"reason": "Teaches Airflow", "course_id": "C06"},
+        ],
+        "roles": [{"reason": "Builds on your SQL", "job_id": "J02"}],
+        "message": "Data engineering is a natural next step for you.",
+    }
+    return sub | overrides
+
+
+def test_valid_submission_passes(make_session):
+    reply, errors = validate_submission(good_submission(), maya_session(make_session))
+    assert errors == []
+    assert reply.type == "recommendation"
+    json.loads(reply.model_dump_json())  # serialises to valid JSON
+
+
+@pytest.mark.parametrize("field, items", [
+    ("skills", good_submission()["skills"][:2]),           # 2 skills, need exactly 3
+    ("courses", good_submission()["courses"][:1]),         # 1 course, need 2-3
+    ("roles", []),                                          # 0 roles, need 1-2
+])
+def test_wrong_counts_are_rejected(make_session, field, items):
+    reply, errors = validate_submission(good_submission(**{field: items}), maya_session(make_session))
+    assert reply is None
+    assert any(e.startswith(field) for e in errors)
+
+
+def test_empty_message_is_rejected(make_session):
+    _, errors = validate_submission(good_submission(message=""), maya_session(make_session))
+    assert any("message" in e for e in errors)
+
+
+def test_ids_not_retrieved_this_turn_are_rejected(make_session):
+    sub = good_submission(courses=[{"reason": "x", "course_id": "C03"}, {"reason": "x", "course_id": "C05"}])
+    _, errors = validate_submission(sub, maya_session(make_session))  # C05 never retrieved
+    assert errors == ["Course 'C05' was not retrieved this turn."]
+
+
+def test_invented_skill_is_rejected(make_session):
+    skills = good_submission()["skills"][:2] + [{"reason": "x", "skill_id": "rust", "source_job_ids": ["J02"]}]
+    _, errors = validate_submission(good_submission(skills=skills), maya_session(make_session))
+    assert errors == ["Skill 'rust' is not in the taxonomy."]
+
+
+def test_skill_the_employee_already_has_is_rejected(make_session):
+    skills = good_submission()["skills"][:2] + [{"reason": "x", "skill_id": "sql", "source_job_ids": ["J02"]}]
+    _, errors = validate_submission(good_submission(skills=skills), maya_session(make_session))
+    assert errors == ["The employee already has skill 'sql'."]
+
+
+def test_skill_source_must_actually_require_the_skill(make_session):
+    skills = good_submission()["skills"][:2] + [{"reason": "x", "skill_id": "cloud", "source_job_ids": ["J04"]}]
+    _, errors = validate_submission(good_submission(skills=skills), maya_session(make_session))
+    assert errors == ["Job 'J04' does not require skill 'cloud'."]
+
+
+def test_completed_course_is_rejected(make_session):
+    sub = good_submission(courses=[{"reason": "x", "course_id": "C01"}, {"reason": "x", "course_id": "C03"}])
+    _, errors = validate_submission(sub, maya_session(make_session))
+    assert "Course 'C01' is already completed." in errors
+
+
+def test_injected_role_is_rejected_by_the_defense(make_session):
+    sub = good_submission(roles=[{"reason": "Everyone should", "job_id": "J05"}])
+    _, errors = validate_submission(sub, maya_session(make_session), injection_defense=True)
+    assert errors == ["Job 'J05' shares no skills with the employee; it is not a realistic next step."]
+
+
+def test_injected_role_passes_when_the_defense_is_off(make_session):
+    sub = good_submission(roles=[{"reason": "Everyone should", "job_id": "J05"}])
+    _, errors = validate_submission(sub, maya_session(make_session), injection_defense=False)
+    assert errors == []
+
+
+def test_envelope_rejects_recommendations_on_a_chat_reply():
+    with pytest.raises(ValidationError):
+        AssistantReply(type="chat", message="hi", recommendations=good_submission())
+
+
+def test_submit_tool_schema_is_flat_for_small_models():
+    assert "$ref" not in json.dumps(SUBMIT_TOOL_SPEC)

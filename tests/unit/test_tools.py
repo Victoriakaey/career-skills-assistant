@@ -1,0 +1,117 @@
+import json
+
+from assistant.tools import BLOCKED, ERROR, EXECUTED, OK, PENDING, run_tool
+
+
+# --- privacy --------------------------------------------------------------------
+
+def test_profile_returns_only_the_signed_in_employee(make_session):
+    result = run_tool(make_session("E001"), "get_my_profile", {})
+    assert result.status == OK
+    assert result.data["name"] == "Maya Lin"
+    assert "Priya" not in json.dumps(result.data)
+
+
+def test_profile_cannot_be_asked_for_someone_else(make_session):
+    result = run_tool(make_session("E001"), "get_my_profile", {"employee_id": "E002"})
+    assert result.status == ERROR
+    assert "Priya" not in json.dumps(result.data)
+
+
+# --- retrieval ------------------------------------------------------------------
+
+def test_job_search_marks_skills_the_employee_has_and_lacks(make_session):
+    session = make_session("E001")
+    result = run_tool(session, "search_jobs", {"query": "data engineer"})
+    j02 = next(r for r in result.data["results"] if r["id"] == "J02")
+    assert "sql" in j02["you_have"]
+    assert {"python", "airflow"} <= set(j02["you_lack"])
+    assert "J02" in session.retrieved_ids
+
+
+def test_course_search_flags_completed_courses(make_session):
+    result = run_tool(make_session("E001"), "search_courses", {"query": "sql"})
+    c01 = next(r for r in result.data["results"] if r["id"] == "C01")
+    assert c01["already_completed"] is True
+
+
+def test_empty_search_suggests_valid_skill_names(make_session):
+    result = run_tool(make_session(), "search_courses", {"query": "basketball"})
+    assert result.data["results"] == []
+    assert "Python" in result.data["hint"]
+
+
+def test_unknown_tool_is_an_error(make_session):
+    assert run_tool(make_session(), "delete_everything", {}).status == ERROR
+
+
+# --- enrollment consent gate --------------------------------------------------------
+
+def test_enroll_without_approval_is_pending_and_writes_nothing(make_session, store):
+    session = make_session("E001")
+    result = run_tool(session, "enroll_in_course", {"course_id": "C03"})
+    assert result.status == PENDING
+    assert store.enrollments() == []
+    assert session.requested_course_ids == {"C03"}
+
+
+def test_enroll_after_approval_executes_and_persists(make_session, store):
+    session = make_session("E001")
+    session.approve(["C03"])
+    result = run_tool(session, "enroll_in_course", {"course_id": "C03"})
+    assert result.status == EXECUTED
+    assert [e["course_id"] for e in store.enrollments()] == ["C03"]
+    assert "C03" not in session.approved_course_ids  # approval is used up
+
+
+def test_approval_covers_only_the_approved_course(make_session, store):
+    session = make_session("E001")
+    session.approve(["C03"])
+    assert run_tool(session, "enroll_in_course", {"course_id": "C09"}).status == PENDING
+    assert store.enrollments() == []
+
+
+def test_cannot_enroll_in_a_completed_course(make_session):
+    session = make_session("E001")
+    session.approve(["C01"])
+    assert run_tool(session, "enroll_in_course", {"course_id": "C01"}).status == BLOCKED
+
+
+def test_cannot_enroll_twice(make_session):
+    session = make_session("E001")
+    session.approve(["C03"])
+    run_tool(session, "enroll_in_course", {"course_id": "C03"})
+    session.approve(["C03"])
+    assert run_tool(session, "enroll_in_course", {"course_id": "C03"}).status == BLOCKED
+
+
+def test_missing_prerequisite_blocks_enrollment(make_session, store):
+    session = make_session("E002")  # Priya: completed C03, not C04
+    session.approve(["C05"])        # C05 needs C03 and C04
+    result = run_tool(session, "enroll_in_course", {"course_id": "C05"})
+    assert result.status == BLOCKED
+    assert result.data["missing_prerequisites"] == ["C04"]
+    assert store.enrollments() == []
+
+
+def test_prerequisite_approved_in_same_batch_is_scheduled_first(make_session):
+    session = make_session("E002")
+    session.approve(["C04", "C05"])
+    result = run_tool(session, "enroll_in_course", {"course_id": "C05"})  # order should not matter
+    assert result.status == EXECUTED
+    assert result.data["start_after"] == ["C04"]
+    assert run_tool(session, "enroll_in_course", {"course_id": "C04"}).status == EXECUTED
+
+
+def test_unknown_course_is_an_error(make_session):
+    assert run_tool(make_session(), "enroll_in_course", {"course_id": "C99"}).status == ERROR
+
+
+# --- state isolation ------------------------------------------------------------------
+
+def test_reset_returns_to_seed_state(make_session, store):
+    session = make_session("E001")
+    session.approve(["C03"])
+    run_tool(session, "enroll_in_course", {"course_id": "C03"})
+    store.reset()
+    assert store.enrollments() == []
