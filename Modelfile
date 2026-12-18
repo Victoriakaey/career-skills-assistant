@@ -1,0 +1,6 @@
+# qwen2.5:7b with a 16k context window.
+# Ollama's default runtime context is ~2k tokens and it truncates longer prompts silently
+# (the start of the prompt, i.e. the system rules, is what gets cut). See docs/dev-log.md.
+# Build once:  ollama create career-qwen -f Modelfile
+FROM qwen2.5:7b
+PARAMETER num_ctx 16384

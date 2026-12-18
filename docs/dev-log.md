@@ -50,7 +50,7 @@ with a throwaway script (not in this repo) and fake data.
 ## 2026-12-18 · Step 2: keyword search ranked the wrong job first
 
 - **Saw:** while checking the queries the model is likely to send, `search_jobs("data engineering")`
-  ranked **J03 Product Manager** first and **J02 Data Engineer** only second-to-last-tied.
+  ranked **J03 Product Manager** first; **J02 Data Engineer** only tied for second with J04.
   `"product management"` matched J05's skill *campaign-management* as strongly as J03 *Product Manager*.
 - **Cause:** exact word matching. "engineering" never matched the title word "Engineer", but it did
   match a passing phrase in J03's description ("work with engineering and business teams").
@@ -60,3 +60,35 @@ with a throwaway script (not in this repo) and fake data.
 - **Evidence:** new test `test_word_forms_match_and_title_outranks_description` failed first
   (`assert 'J03' == 'J02'`), passes after the fix. Rankings after the fix:
   `data engineering -> J02 (4), J03 (3), J04 (3)`; `product management -> J03 (4), J01 (1), J05 (1)`.
+
+---
+
+## 2026-12-18 · Step 3: Ollama silently cut the prompt to ~2k tokens
+
+- **Saw:** before wiring the agent, a probe: a "secret word" at the start of a ~8k-token prompt.
+  `qwen2.5:7b` answered "nothing"; the API reported `prompt_tokens = 2050`.
+- **Cause:** Ollama's default runtime context is ~2k tokens and it drops the *start* of longer
+  prompts without an error. The start is the system prompt: the privacy and injection rules.
+  Passing `options.num_ctx` through the OpenAI-compatible API is ignored (same result, 2050).
+- **Fix:** `Modelfile` builds `career-qwen` = qwen2.5:7b with `num_ctx 16384`
+  (`ollama create career-qwen -f Modelfile`). Same probe: `prompt_tokens = 8342`, answer "PELICAN".
+  The agent also writes a trace note when a prompt uses >= 90% of `CONTEXT_WINDOW`, so this
+  can no longer happen silently.
+
+## 2026-12-18 · Step 3: the model copied raw JSON into a chat reply
+
+- **Saw:** multi-turn run as Maya. After the recommendation turn, "What are Priya's skills?" got a
+  correct refusal (no tool calls) followed by `Recommendations (JSON): {...}` pasted into the reply.
+- **Cause:** our own memory format. The previous assistant turn was stored as
+  `message + "Recommendations (JSON): ..."`, so the model imitated "how I talk".
+- **Fix:** history keeps only the text the user saw. The latest recommendations go in a separate
+  system message as a numbered list (`Course 2: C06 Pipelines with Airflow`), which also makes
+  "the second course" easy to resolve.
+- **Evidence:** same 5 inputs before/after: the refusal is clean; follow-up still resolves the
+  second course. Unit test `test_next_turn_sees_numbered_recommendations_not_raw_json` fails when
+  the old format is put back.
+- Also observed (not a bug): course `reason` was often just the course title, and `message` said
+  "help me". Fixed with field descriptions in the schema (not new prompt rules); reasons now explain
+  fit ("To build and maintain data pipelines, you'll need to learn Python").
+- Still open: the first `submit_recommendations` usually fails validation (missing
+  `source_job_ids` or `message`) and the retry fixes it, costing ~5-10 s per recommendation turn.

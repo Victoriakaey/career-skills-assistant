@@ -61,9 +61,10 @@ class Trace:
 
     # --- finishing --------------------------------------------------------------
 
-    def finish(self, reply: dict, trace_dir: Path = config.TRACE_DIR) -> None:
+    def finish(self, reply: dict, trace_dir: Path | None = None) -> None:
         self.reply = reply
         self.total_seconds = round(time.time() - self.started_at, 3)
+        trace_dir = trace_dir or config.TRACE_DIR  # read at call time so tests can redirect it
         trace_dir.mkdir(parents=True, exist_ok=True)
         with (trace_dir / f"{self.session_id}.jsonl").open("a") as f:
             f.write(json.dumps(self.to_dict()) + "\n")

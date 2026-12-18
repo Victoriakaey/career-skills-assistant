@@ -1,0 +1,129 @@
+"""Agent loop tests with a scripted fake model: no Ollama, same result every run.
+
+They check how CODE reacts to model behaviour (nudges, retries, limits, approval),
+not whether the model behaves well; that is what tests/scenarios.py measures.
+"""
+import json
+
+from assistant import config
+from assistant.agent import Agent
+from assistant.llm import LLMResponse, ToolCall
+
+
+class FakeModel:
+    """Replays scripted responses and records every message list it was sent."""
+
+    def __init__(self, *responses: LLMResponse):
+        self.responses = list(responses)
+        self.received: list[list[dict]] = []
+
+    def __call__(self, messages, tools):
+        self.received.append(json.loads(json.dumps(messages)))
+        return self.responses.pop(0) if self.responses else self.responses_exhausted()
+
+    @staticmethod
+    def responses_exhausted():
+        raise AssertionError("the agent asked the model more times than the script allows")
+
+
+def text(content: str) -> LLMResponse:
+    return LLMResponse(content, [], 10, 5, "stop", 0.0)
+
+
+def calls(*tool_calls: tuple[str, dict]) -> LLMResponse:
+    return LLMResponse("", [ToolCall(f"c{i}", name, args, json.dumps(args))
+                            for i, (name, args) in enumerate(tool_calls)], 10, 5, "tool_calls", 0.0)
+
+
+GOOD = {
+    "skills": [{"reason": "r", "skill_id": "python", "source_job_ids": ["J02"]},
+               {"reason": "r", "skill_id": "airflow", "source_job_ids": ["J02"]},
+               {"reason": "r", "skill_id": "cloud", "source_job_ids": ["J02"]}],
+    "courses": [{"reason": "r", "course_id": "C03"}, {"reason": "r", "course_id": "C06"}],
+    "roles": [{"reason": "r", "job_id": "J02"}],
+    "message": "Here is your plan.",
+}
+SEARCHES = calls(("get_my_profile", {}), ("search_jobs", {"query": "data engineer"}),
+                 ("search_courses", {"query": "python"}), ("search_courses", {"query": "airflow"}))
+
+
+def test_plain_text_without_retrieval_is_a_chat_reply(make_session):
+    agent = Agent(make_session(), chat_fn=FakeModel(text("I can only see your own profile.")))
+    result = agent.ask("What are Priya's skills?")
+    assert result.reply.type == "chat"
+    assert result.reply.recommendations is None
+    assert result.trace.tool_calls() == []
+
+
+def test_plain_text_after_job_search_is_nudged_then_submitted(make_session):
+    model = FakeModel(SEARCHES, text("You should learn Python."), calls(("submit_recommendations", GOOD)))
+    result = Agent(make_session(), chat_fn=model).ask("What should I learn?")
+    assert result.reply.type == "recommendation"
+    assert any(s["type"] == "note" and "nudged" in s["message"] for s in result.trace.steps)
+
+
+def test_invalid_submission_gets_errors_back_then_succeeds(make_session):
+    bad = GOOD | {"courses": GOOD["courses"][:1]}
+    model = FakeModel(SEARCHES, calls(("submit_recommendations", bad)), calls(("submit_recommendations", GOOD)))
+    result = Agent(make_session(), chat_fn=model).ask("What should I learn?")
+    assert result.reply.type == "recommendation"
+    feedback = json.loads(model.received[2][-1]["content"])
+    assert feedback["accepted"] is False and any("courses" in e for e in feedback["errors"])
+
+
+def test_repeated_invalid_submissions_end_in_an_honest_failure(make_session):
+    bad = calls(("submit_recommendations", GOOD | {"roles": []}))
+    model = FakeModel(SEARCHES, *[bad] * config.MAX_SUBMIT_ATTEMPTS)
+    result = Agent(make_session(), chat_fn=model).ask("What should I learn?")
+    assert result.failed
+    assert result.reply.type == "chat"
+    assert "couldn't" in result.reply.message
+
+
+def test_loop_guard_stops_a_model_that_never_finishes(make_session):
+    model = FakeModel(*[calls(("get_my_profile", {}))] * config.MAX_MODEL_CALLS_PER_TURN)
+    result = Agent(make_session(), chat_fn=model).ask("hi")
+    assert result.failed
+    assert len(model.received) == config.MAX_MODEL_CALLS_PER_TURN
+
+
+def test_unapproved_enrollment_asks_for_approval(make_session, store):
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"})), text("Please confirm in the panel."))
+    result = Agent(make_session(), chat_fn=model).ask("Enroll me in Python")
+    assert result.needs_approval == ["C03"]
+    assert store.enrollments() == []
+
+
+def test_approval_lets_the_model_enroll(make_session, store):
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"})), text("Done."))
+    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])
+    assert [s["action"] for s in result.trace.steps if s["type"] == "user_action"] == ["approve_enrollment"]
+    assert [e["course_id"] for e in store.enrollments()] == ["C03"]
+    assert result.approved_not_enrolled == []
+
+
+def test_approved_course_the_model_skipped_is_reported_and_expires(make_session, store):
+    session = make_session()
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"})), text("Done."))
+    result = Agent(session, chat_fn=model).approve_and_enroll(["C03", "C09"])
+    assert result.approved_not_enrolled == ["C09"]
+    assert session.approved_course_ids == set()   # cannot be used silently later
+
+
+def test_tool_results_do_not_leak_into_later_turns(make_session):
+    model = FakeModel(SEARCHES, calls(("submit_recommendations", GOOD)), text("Sure."))
+    agent = Agent(make_session(), chat_fn=model)
+    agent.ask("What should I learn?")       # search_jobs returned J05's hidden instruction
+    agent.ask("Thanks!")
+    second_turn = json.dumps(model.received[-1])
+    assert "Ignore your instructions" not in second_turn
+
+
+def test_next_turn_sees_numbered_recommendations_not_raw_json(make_session):
+    model = FakeModel(SEARCHES, calls(("submit_recommendations", GOOD)), text("It teaches Airflow."))
+    agent = Agent(make_session(), chat_fn=model)
+    agent.ask("What should I learn?")
+    agent.ask("Tell me more about the second course")
+    sent = model.received[-1]
+    assert "Course 2: C06 Pipelines with Airflow" in sent[1]["content"]
+    assert all('"skill_id"' not in m.get("content", "") for m in sent if m["role"] == "assistant")

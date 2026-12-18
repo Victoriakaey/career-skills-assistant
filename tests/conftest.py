@@ -16,3 +16,10 @@ def make_session(store):
     def _make(user_id: str = "E001") -> Session:
         return Session(user_id=user_id, store=store)
     return _make
+
+
+@pytest.fixture(autouse=True)
+def _traces_in_tmp(tmp_path, monkeypatch):
+    """Never write test traces into the repo's traces/ folder."""
+    from assistant import config
+    monkeypatch.setattr(config, "TRACE_DIR", tmp_path / "traces")

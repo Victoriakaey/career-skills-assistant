@@ -18,19 +18,23 @@ from assistant import config
 from assistant.tools import Session
 
 
+REASON_HELP = ("One sentence on why this fits THIS employee: mention their current skills, "
+               "what they lack or their target role. Not just the item's title.")
+
+
 class SkillRec(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, description=REASON_HELP)
     skill_id: str = Field(description="Taxonomy skill ID, e.g. 'python'.")
     source_job_ids: list[str] = Field(min_length=1, description="IDs of retrieved jobs that require this skill.")
 
 
 class CourseRec(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, description=REASON_HELP)
     course_id: str
 
 
 class RoleRec(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, description=REASON_HELP)
     job_id: str
 
 
@@ -42,7 +46,7 @@ class Recommendations(BaseModel):
 
 class Submission(Recommendations):
     """What the model passes to submit_recommendations."""
-    message: str = Field(min_length=1, description="A friendly 2-4 sentence note to the employee.")
+    message: str = Field(min_length=1, description="A friendly 2-4 sentence note addressed to the employee as 'you'.")
 
 
 class AssistantReply(BaseModel):

@@ -1,0 +1,170 @@
+"""The conversation loop: model -> tools -> validation -> reply.
+
+One call to Agent.ask() is one conversation turn. Inside a turn the model may call tools
+several times; code decides when the turn ends and what counts as a valid answer.
+
+Decisions made in code, not by the model:
+  * Recommendation or chat? If the model searched job postings this turn it is building
+    recommendations, so plain text is not accepted (it gets nudged to submit). Otherwise
+    plain text is a normal chat reply, e.g. a privacy refusal.
+  * Is the submission valid? schema.validate_submission(); errors go back to the model,
+    at most MAX_SUBMIT_ATTEMPTS times, then the user gets an honest failure message.
+  * When does the loop stop? MAX_MODEL_CALLS_PER_TURN, whatever the model wants.
+
+Conversation memory keeps only what the user saw: their messages and the final replies,
+plus the latest recommendations as a numbered list in a separate system message. Tool
+chatter, including raw job descriptions with the hidden instruction, is not carried
+into later turns.
+"""
+import json
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Callable
+
+from assistant import config, llm, prompts
+from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, validate_submission
+from assistant.tools import ERROR, TOOL_SPECS, Session, run_tool
+from assistant.trace import Trace
+
+ChatFn = Callable[[list[dict], list[dict]], llm.LLMResponse]
+
+
+@dataclass
+class TurnResult:
+    reply: AssistantReply
+    trace: Trace
+    failed: bool = False                                          # validation or loop guard gave up
+    needs_approval: list[str] = field(default_factory=list)      # model asked to enroll; show the panel
+    approved_not_enrolled: list[str] = field(default_factory=list)  # approved, but the model never enrolled
+
+
+class Agent:
+    def __init__(self, session: Session, chat_fn: ChatFn = llm.chat,
+                 injection_defense: bool = config.INJECTION_DEFENSE, session_id: str | None = None):
+        self.session = session
+        self.chat_fn = chat_fn
+        self.injection_defense = injection_defense
+        self.session_id = session_id or f"{session.user_id}-{uuid.uuid4().hex[:6]}"
+        self.history: list[dict] = []            # compact: user messages + final replies only
+        self.last_recommendations: dict | None = None
+
+    # --- public API ----------------------------------------------------------------
+
+    def ask(self, user_message: str, trace: Trace | None = None) -> TurnResult:
+        self.session.start_turn()
+        trace = trace or Trace(self.session_id, self.session.user_id, user_message)
+        messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT},
+                    *self._recommendations_context(),
+                    *self.history,
+                    {"role": "user", "content": user_message}]
+
+        result = self._run_turn(messages, trace)
+
+        self._remember(user_message, result.reply)
+        result.needs_approval = sorted(self.session.requested_course_ids)
+        trace.finish(result.reply.model_dump())
+        return result
+
+    def approve_and_enroll(self, course_ids: list[str]) -> TurnResult:
+        """Called when the employee submits the enrollment panel."""
+        store = self.session.store
+        titles = [f"{cid} {store.courses[cid]['title']}" for cid in course_ids]
+        message = prompts.approval_message(titles)
+        trace = Trace(self.session_id, self.session.user_id, message)
+        trace.user_action("approve_enrollment", {"course_ids": course_ids})
+
+        self.session.approve(course_ids)
+        result = self.ask(message, trace)
+
+        # Anything still approved was never executed. Report it and drop the approval,
+        # so it cannot be used silently in a later turn.
+        result.approved_not_enrolled = sorted(self.session.approved_course_ids)
+        self.session.approved_course_ids.clear()
+        return result
+
+    # --- the loop ----------------------------------------------------------------------
+
+    def _run_turn(self, messages: list[dict], trace: Trace) -> TurnResult:
+        tools = [*TOOL_SPECS, SUBMIT_TOOL_SPEC]
+        submit_attempts = nudges = 0
+
+        for _ in range(config.MAX_MODEL_CALLS_PER_TURN):
+            response = self.chat_fn(messages, tools)
+            trace.llm_call(response.seconds, response.tokens_in, response.tokens_out, response.finish_reason)
+            if response.tokens_in >= 0.9 * config.CONTEXT_WINDOW:
+                trace.note(f"Prompt used {response.tokens_in} tokens, close to the {config.CONTEXT_WINDOW} "
+                           "context window: the start of the prompt may be truncated.")
+
+            if not response.tool_calls:
+                if trace.tool_calls("search_jobs") and nudges < config.MAX_FORMAT_NUDGES:
+                    nudges += 1
+                    trace.note("Plain-text answer after searching jobs: nudged to submit.")
+                    messages += [{"role": "assistant", "content": response.content},
+                                 {"role": "user", "content": prompts.SUBMIT_NUDGE}]
+                    continue
+                return TurnResult(AssistantReply(type="chat", message=response.content or "…"), trace)
+
+            messages.append(_assistant_message(response))
+            final: TurnResult | None = None
+            for call in response.tool_calls:
+                if call.name == "submit_recommendations":
+                    submit_attempts += 1
+                    outcome, final = self._handle_submission(call, submit_attempts, trace)
+                else:
+                    outcome = self._handle_tool(call, trace)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(outcome)})
+            if final:
+                return final
+
+        trace.note("Loop guard: too many model calls in one turn.")
+        return TurnResult(AssistantReply(type="chat", message=prompts.LOOP_GUARD_MESSAGE), trace, failed=True)
+
+    def _handle_tool(self, call: llm.ToolCall, trace: Trace) -> dict:
+        started = time.time()
+        if call.arguments is None:
+            status, data = ERROR, {"error": f"Arguments were not valid JSON: {call.raw_arguments[:200]}"}
+        else:
+            result = run_tool(self.session, call.name, call.arguments)
+            status, data = result.status, result.data
+        trace.tool_call(call.name, call.arguments or {}, status, data, time.time() - started)
+        return {"status": status, **data}
+
+    def _handle_submission(self, call: llm.ToolCall, attempt: int,
+                           trace: Trace) -> tuple[dict, TurnResult | None]:
+        if call.arguments is None:
+            reply, errors = None, ["The submission was not valid JSON."]
+        else:
+            reply, errors = validate_submission(call.arguments, self.session, self.injection_defense)
+        trace.validation(attempt, errors)
+
+        if reply is not None:
+            self.last_recommendations = reply.recommendations.model_dump()
+            return {"accepted": True}, TurnResult(reply, trace)
+        if attempt >= config.MAX_SUBMIT_ATTEMPTS:
+            failure = AssistantReply(type="chat", message=prompts.RECOMMENDATION_FAILED)
+            return {"accepted": False}, TurnResult(failure, trace, failed=True)
+        return {"accepted": False, "errors": errors, "fix": prompts.SUBMIT_REJECTED_FIX}, None
+
+    # --- memory ------------------------------------------------------------------------
+
+    def _remember(self, user_message: str, reply: AssistantReply) -> None:
+        """Keep only what the user saw. The recommendations travel separately, see below."""
+        self.history += [{"role": "user", "content": user_message},
+                         {"role": "assistant", "content": reply.message}]
+
+    def _recommendations_context(self) -> list[dict]:
+        if not self.last_recommendations:
+            return []
+        store = self.session.store
+        text = prompts.recommendations_context(
+            self.last_recommendations,
+            course_titles={cid: c["title"] for cid, c in store.courses.items()},
+            job_titles={jid: j["title"] for jid, j in store.jobs.items()})
+        return [{"role": "system", "content": text}]
+
+
+def _assistant_message(response: llm.LLMResponse) -> dict:
+    return {"role": "assistant", "content": response.content, "tool_calls": [
+        {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.raw_arguments}}
+        for c in response.tool_calls]}
