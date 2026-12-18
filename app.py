@@ -10,8 +10,10 @@ import streamlit as st
 
 from assistant import config, prompts
 from assistant.agent import Agent, TurnResult
+from assistant.schema import AssistantReply
 from assistant.data import DataStore
 from assistant.tools import Session
+from assistant.trace import Trace
 from ui.recommendations import render_recommendations
 from ui.trace_view import render_trace
 
@@ -45,19 +47,38 @@ def request(user_text: str, enroll_ids: list[str] | None = None) -> None:
 
 
 def answer_pending() -> None:
-    """Show the queued message with a spinner under it, run the agent, then re-run to show the reply."""
+    """Show the queued message with a spinner under it, run the agent, then re-run to show the reply.
+
+    The request is taken out of session state BEFORE the model runs. If this run is
+    interrupted (e.g. a click triggers a rerun) or the model call fails, the next run
+    finds nothing queued, so the same request is never sent twice and the page never
+    stays locked.
+    """
     pending = st.session_state.pending
+    st.session_state.pending = None
     with st.chat_message("user"):
         st.write(pending["text"])
     with st.chat_message("assistant"):
         with st.spinner("Thinking (local model, this can take 20-40 seconds)…"):
-            if pending["enroll_ids"]:
-                result = agent().approve_and_enroll(pending["enroll_ids"])
-            else:
-                result = agent().ask(pending["text"])
+            try:
+                if pending["enroll_ids"]:
+                    result = agent().approve_and_enroll(pending["enroll_ids"])
+                else:
+                    result = agent().ask(pending["text"])
+            except Exception as exc:  # model server down, timeout, ... : tell the user, keep the page usable
+                result = error_turn(pending["text"], exc)
     st.session_state.turns.append({"result": result, "handled": False})
-    st.session_state.pending = None
     st.rerun()
+
+
+def error_turn(user_text: str, exc: Exception) -> TurnResult:
+    trace = Trace(agent().session_id, st.session_state.user_id, user_text)
+    trace.note(f"{type(exc).__name__}: {exc}")
+    reply = AssistantReply(type="chat", message=(
+        f"Sorry, I could not reach the model ({type(exc).__name__}). Nothing was changed. "
+        "Check that Ollama is running, then try again."))
+    trace.finish(reply.model_dump())
+    return TurnResult(reply, trace, failed=True)
 
 
 def request_enrollment(course_ids: list[str]) -> None:

@@ -134,3 +134,16 @@ def test_approved_course_blocked_by_a_prerequisite_reports_the_real_reason(make_
     result = Agent(make_session("E001"), chat_fn=model).approve_and_enroll(["C06"])  # needs C03
     assert result.approved_not_enrolled == {"C06": "C06 requires C03 first."}
     assert store.enrollments() == []
+
+
+def test_approval_expires_when_the_model_call_fails(make_session):
+    session = make_session()
+
+    def boom(messages, tools):
+        raise ConnectionError("down")
+
+    try:
+        Agent(session, chat_fn=boom).approve_and_enroll(["C03"])
+    except ConnectionError:
+        pass
+    assert session.approved_course_ids == set()

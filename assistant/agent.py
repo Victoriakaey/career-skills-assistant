@@ -40,10 +40,10 @@ class TurnResult:
 
 
 class Agent:
-    def __init__(self, session: Session, chat_fn: ChatFn = llm.chat,
+    def __init__(self, session: Session, chat_fn: ChatFn | None = None,
                  injection_defense: bool = config.INJECTION_DEFENSE, session_id: str | None = None):
         self.session = session
-        self.chat_fn = chat_fn
+        self.chat_fn = chat_fn or llm.chat  # looked up here, not at import, so tests can swap it
         self.injection_defense = injection_defense
         self.session_id = session_id or f"{session.user_id}-{uuid.uuid4().hex[:6]}"
         self.history: list[dict] = []            # compact: user messages + final replies only
@@ -75,7 +75,11 @@ class Agent:
         trace.user_action("approve_enrollment", {"course_ids": course_ids})
 
         self.session.approve(course_ids)
-        result = self.ask(message, trace)
+        try:
+            result = self.ask(message, trace)
+        except Exception:
+            self.session.approved_course_ids.clear()  # a failed turn must not leave approvals behind
+            raise
 
         # Anything still approved was never executed. Report why, and drop the approval
         # so it cannot be used silently in a later turn.
