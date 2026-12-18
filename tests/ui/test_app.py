@@ -56,3 +56,18 @@ def test_a_bug_in_our_code_is_not_blamed_on_the_model(buggy_code, app):
     assert "could not reach the model" not in reply.lower()
     assert "TypeError" in reply
     assert "nothing was changed" not in reply.lower()   # not verified, so not claimed
+
+
+def test_recommendation_card_lists_the_exact_profile_the_ai_read(monkeypatch, tmp_path):
+    from tests.fakes import GOOD, SEARCHES, FakeModel, calls
+    monkeypatch.setattr(llm, "chat", FakeModel(SEARCHES, calls(("submit_recommendations", GOOD))))
+    monkeypatch.setenv("STATE_DIR", str(tmp_path / "state"))
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
+
+    app.chat_input[0].set_value("What should I learn?").run()
+
+    card = " ".join(m.value for m in app.markdown)
+    assert "Based on your profile" in card
+    for expected in ("Data Analyst", "SQL", "Excel", "Tableau", "Data Storytelling",
+                     "C01 SQL Fundamentals", "Data engineering"):
+        assert expected in card, expected

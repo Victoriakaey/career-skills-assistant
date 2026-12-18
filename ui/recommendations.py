@@ -7,6 +7,18 @@ import streamlit as st
 from assistant.data import DataStore
 
 
+def render_profile(profile: dict) -> None:
+    """The profile exactly as get_my_profile returned it to the AI in this turn."""
+    st.markdown("**Based on your profile**")
+    st.markdown(
+        f"- **Current role:** {profile['current_role']}\n"
+        f"- **Skills:** {', '.join(profile['skills']) or 'none'}\n"
+        f"- **Completed courses:** {', '.join(profile['completed_courses']) or 'none'}\n"
+        f"- **Enrolled courses:** {', '.join(profile['enrolled_courses']) or 'none'}\n"
+        f"- **Career interest:** {profile['career_interest']}")
+    st.divider()
+
+
 def render_recommendations(recs: dict, turn_id: str, store: DataStore, user_id: str,
                            session_id: str, enrolled: set[str], can_enroll: bool) -> list[str]:
     """Draws the cards. Returns the course IDs currently ticked for enrollment."""

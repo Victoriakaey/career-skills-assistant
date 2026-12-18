@@ -17,7 +17,7 @@ from assistant.schema import AssistantReply
 from assistant.data import DataStore
 from assistant.tools import Session
 from assistant.trace import Trace
-from ui.recommendations import render_recommendations
+from ui.recommendations import render_profile, render_recommendations
 from ui.trace_view import render_trace
 
 # Errors that mean "the model server could not be reached", as opposed to a bug in our code.
@@ -163,7 +163,10 @@ def chat_column() -> None:
 
 def recommendation_card(result: TurnResult, enrolled: set[str], actionable: bool) -> None:
     recs = result.reply.recommendations.model_dump()
+    profile_calls = result.trace.tool_calls("get_my_profile")
     with st.container(border=True):
+        if profile_calls:  # what the AI actually read this turn, not a fresh copy from the store
+            render_profile(profile_calls[-1]["result"])
         ticked = render_recommendations(recs, result.trace.turn_id, store(), st.session_state.user_id,
                                         agent().session_id, enrolled, can_enroll=actionable)
         if actionable and st.button(f"Enroll in selected ({len(ticked)})", disabled=not ticked, type="primary",
