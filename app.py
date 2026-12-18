@@ -73,19 +73,21 @@ def answer_pending() -> None:
 def run_request(pending: dict) -> TurnResult:
     """Every failure becomes a visible reply instead of an exception: an uncaught error would
     stop the script before the chat input renders and leave the page without an input box."""
+    session_id, user_id = agent().session_id, st.session_state.user_id  # read before anything can fail
     try:
         if pending["enroll_ids"]:
             return agent().approve_and_enroll(pending["enroll_ids"])
         return agent().ask(pending["text"])
     except MODEL_UNREACHABLE as exc:
-        return error_turn(pending["text"], exc, "I could not reach the model. Check that Ollama is running, "
-                                                "then try again.")
+        return error_turn(session_id, user_id, pending["text"], exc,
+                          "I could not reach the model. Check that Ollama is running, then try again.")
     except Exception as exc:
-        return error_turn(pending["text"], exc, "Something went wrong on our side. Details are in the trace.")
+        return error_turn(session_id, user_id, pending["text"], exc,
+                          "Something went wrong on our side. Details are in the trace.")
 
 
-def error_turn(user_text: str, exc: Exception, explanation: str) -> TurnResult:
-    trace = Trace(agent().session_id, st.session_state.user_id, user_text)
+def error_turn(session_id: str, user_id: str, user_text: str, exc: Exception, explanation: str) -> TurnResult:
+    trace = Trace(session_id, user_id, user_text)
     trace.note("".join(traceback.format_exception(exc)))
     reply = AssistantReply(type="chat", message=(
         f"Sorry: {explanation} ({type(exc).__name__}) "
@@ -95,6 +97,8 @@ def error_turn(user_text: str, exc: Exception, explanation: str) -> TurnResult:
 
 
 def request_enrollment(course_ids: list[str]) -> None:
+    if not course_ids:  # the buttons are disabled then; guard anyway so "enroll in nothing" is never sent
+        return
     courses = store().courses
     request(prompts.approval_message([f"{c} {courses[c]['title']}" for c in course_ids]), course_ids)
 
@@ -144,23 +148,27 @@ def chat_column() -> None:
     # Only the newest recommendation card stays actionable; older ones are history.
     latest_rec = max((i for i, t in enumerate(turns) if t["result"].reply.recommendations), default=-1)
     for i, turn in enumerate(turns):
-        result: TurnResult = turn["result"]
-        is_last = i == len(turns) - 1
-        with st.chat_message("user"):
-            st.write(result.trace.user_message)
-        with st.chat_message("assistant"):
-            st.write(result.reply.message)
-            if result.failed:
-                st.warning("The assistant could not complete this request. Nothing was changed.")
-            for cid, reason in result.approved_not_enrolled.items():
-                st.warning(f"Not enrolled in {cid}: {reason} Your approval for it has expired.")
-            if result.reply.recommendations:
-                recommendation_card(result, enrolled, actionable=i == latest_rec)
-            if result.needs_approval and not turn["handled"] and is_last:
-                approval_panel(turn, result)
+        render_turn(turn, enrolled, actionable=i == latest_rec, is_last=i == len(turns) - 1)
 
     if st.session_state.pending:
         answer_pending()
+
+
+def render_turn(turn: dict, enrolled: set[str], actionable: bool, is_last: bool) -> None:
+    result: TurnResult = turn["result"]
+    with st.chat_message("user"):
+        st.write(result.trace.user_message)
+    with st.chat_message("assistant"):
+        st.write(result.reply.message)
+        if result.failed:
+            st.warning("The assistant could not complete this request. "
+                       "Your enrollments in the sidebar show what was actually saved.")
+        for cid, reason in result.approved_not_enrolled.items():
+            st.warning(f"Not enrolled in {cid}: {reason} Your approval for it has expired.")
+        if result.reply.recommendations:
+            recommendation_card(result, enrolled, actionable)
+        if result.needs_approval and not turn["handled"] and is_last:
+            approval_panel(turn, result)
 
 
 def recommendation_card(result: TurnResult, enrolled: set[str], actionable: bool) -> None:

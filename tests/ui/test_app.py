@@ -74,11 +74,14 @@ def test_recommendation_card_lists_the_exact_profile_the_ai_read(monkeypatch, tm
 
 
 def test_sidebar_shows_the_signed_in_profile_and_follows_the_switch(app):
-    sidebar = lambda: " ".join(m.value for m in app.sidebar.markdown)
-    assert "Your profile" in sidebar()
+    def profile_block() -> str:  # only the profile list, not the enrollments section below it
+        return next(m.value for m in app.sidebar.markdown if m.value.startswith("- **Current role:**"))
+
+    assert any(m.value == "**Your profile**" for m in app.sidebar.markdown)
     for expected in ("Data Analyst", "SQL", "Tableau", "C01 SQL Fundamentals", "Data engineering"):
-        assert expected in sidebar(), expected
+        assert expected in profile_block(), expected
+    assert "Enrolled courses" not in profile_block()   # listed under "Your enrollments" instead
 
     app.sidebar.selectbox[0].set_value("E002").run()
-    assert "Software Engineer" in sidebar()
-    assert "Data Analyst" not in sidebar()
+    assert "Software Engineer" in profile_block()
+    assert "Data Analyst" not in profile_block()

@@ -122,3 +122,20 @@ def test_feedback_is_stored_and_cleared_by_reset(store):
     assert [f["vote"] for f in store.feedback()] == ["up"]
     store.reset()
     assert store.feedback() == []
+
+
+def test_reading_the_profile_is_recorded_for_this_turn_only(make_session):
+    session = make_session()
+    assert session.profile_read is False
+    run_tool(session, "get_my_profile", {})
+    assert session.profile_read is True
+    session.start_turn()
+    assert session.profile_read is False
+
+
+def test_skill_with_no_course_says_so_instead_of_asking_to_search_again(make_session):
+    result = run_tool(make_session("E003"), "search_courses", {"query": "roadmapping"})
+    assert result.data["results"] == []
+    assert "No course teaches Roadmapping" in result.data["hint"]
+    assert "still recommend" in result.data["hint"]
+    assert "Search again" not in result.data["hint"]

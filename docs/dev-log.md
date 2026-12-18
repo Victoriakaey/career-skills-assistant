@@ -92,3 +92,21 @@ with a throwaway script (not in this repo) and fake data.
   fit ("To build and maintain data pipelines, you'll need to learn Python").
 - Still open: the first `submit_recommendations` usually fails validation (missing
   `source_job_ids` or `message`) and the retry fixes it, costing ~5-10 s per recommendation turn.
+
+---
+
+## 2026-12-18 · Step 4: a valid skill with no course sent the model in circles
+
+- **Saw:** Daniel (target J03 Product Manager) failed 3 runs in a row. He lacks exactly three
+  skills: roadmapping, sql, data-storytelling. The trace showed the model submitting only 2 skills,
+  then calling `search_courses("roadmapping")` again and again until the loop guard stopped it.
+- **Cause:** our empty-result message said "No match. Search again using one of these skill names".
+  "roadmapping" *is* a skill name; no course teaches it. The message told the model it had searched
+  wrong, and the model seemed to assume every recommended skill needs a course, so it dropped it.
+- **Fix (code, not prompt):** when the query is a valid taxonomy skill with no course, the tool says
+  so: "No course teaches Roadmapping. You can still recommend the skill itself; choose courses for
+  the other skills." Validation feedback also gets a code-computed hint listing, per retrieved job,
+  the skills the employee lacks, so a small model can pick instead of reason.
+- Also added: recommendations are rejected unless `get_my_profile` was called in the same turn.
+- **Context:** during these runs the machine was overloaded (load average 35, one model call took
+  666 s) by unrelated processes, so timings from that window are not representative.

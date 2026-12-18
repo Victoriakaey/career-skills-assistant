@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from assistant import config, llm, prompts
-from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, validate_submission
+from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, validate_submission
 from assistant.tools import ERROR, TOOL_SPECS, Session, run_tool
 from assistant.trace import Trace
 
@@ -152,7 +152,8 @@ class Agent:
         if attempt >= config.MAX_SUBMIT_ATTEMPTS:
             failure = AssistantReply(type="chat", message=prompts.RECOMMENDATION_FAILED)
             return {"accepted": False}, TurnResult(failure, trace, failed=True)
-        return {"accepted": False, "errors": errors, "fix": prompts.SUBMIT_REJECTED_FIX}, None
+        return {"accepted": False, "errors": errors, "hint": missing_skills_hint(self.session),
+                "fix": prompts.SUBMIT_REJECTED_FIX}, None
 
     # --- memory ------------------------------------------------------------------------
 

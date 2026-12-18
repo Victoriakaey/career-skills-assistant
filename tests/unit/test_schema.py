@@ -3,12 +3,13 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, validate_submission
+from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, validate_submission
 
 
-def maya_session(make_session):
+def maya_session(make_session, read_profile=True):
     session = make_session("E001")
     session.retrieved_ids |= {"J02", "J04", "J05", "C01", "C02", "C03", "C06", "C09"}
+    session.profile_read = read_profile
     return session
 
 
@@ -101,3 +102,15 @@ def test_envelope_rejects_recommendations_on_a_chat_reply():
 
 def test_submit_tool_schema_is_flat_for_small_models():
     assert "$ref" not in json.dumps(SUBMIT_TOOL_SPEC)
+
+
+def test_recommendations_without_reading_the_profile_are_rejected(make_session):
+    _, errors = validate_submission(good_submission(), maya_session(make_session, read_profile=False))
+    assert errors == ["Call get_my_profile first: recommendations must be based on the employee's profile."]
+
+
+def test_missing_skills_hint_lists_realistic_jobs_only(make_session):
+    hint = missing_skills_hint(maya_session(make_session))
+    assert hint.startswith("Hint: skills the employee lacks in the jobs you retrieved:")
+    assert "J02: python, airflow, cloud, data-modeling" in hint
+    assert "J05" not in hint   # roles that share no skills with the employee are not suggested

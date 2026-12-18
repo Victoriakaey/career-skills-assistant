@@ -34,6 +34,7 @@ def test_invalid_submission_gets_errors_back_then_succeeds(make_session):
     assert result.reply.type == "recommendation"
     feedback = json.loads(model.received[2][-1]["content"])
     assert feedback["accepted"] is False and any("courses" in e for e in feedback["errors"])
+    assert "J02: python, airflow, cloud, data-modeling" in feedback["hint"]
 
 
 def test_repeated_invalid_submissions_end_in_an_honest_failure(make_session):

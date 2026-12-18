@@ -5,8 +5,9 @@ Safety properties live here, in code, not in the prompt:
                 signed-in employee, whose ID the model never sees or controls.
   * Consent   - enroll_in_course() executes only course IDs the employee approved
                 in the UI. Anything else comes back as 'pending_confirmation'.
-  * Grounding - every ID a search returns is remembered, so the validator can reject
-                recommendations that cite items the model never retrieved.
+  * Grounding - every ID a search returns is remembered, and so is reading the profile,
+                so the validator can reject recommendations that cite items the model
+                never retrieved or that were made without looking at the employee.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -34,6 +35,7 @@ class Session:
     approved_course_ids: set[str] = field(default_factory=set)   # set by the UI checkbox submit
     requested_course_ids: set[str] = field(default_factory=set)  # model asked, user not yet approved
     retrieved_ids: set[str] = field(default_factory=set)         # course/job IDs seen this turn
+    profile_read: bool = False                                    # get_my_profile called this turn
 
     @property
     def employee(self) -> dict:
@@ -42,6 +44,7 @@ class Session:
     def start_turn(self) -> None:
         self.retrieved_ids.clear()
         self.requested_course_ids.clear()
+        self.profile_read = False
 
     def approve(self, course_ids: list[str]) -> None:
         self.approved_course_ids |= set(course_ids)
@@ -51,6 +54,7 @@ class Session:
 
 def get_my_profile(session: Session) -> ToolResult:
     e, store = session.employee, session.store
+    session.profile_read = True
     return ToolResult(OK, {
         "name": e["name"],
         "current_role": e["current_role"],
@@ -89,6 +93,11 @@ def search_courses(session: Session, query: str) -> ToolResult:
     hits = search(query, list(store.courses.values()), "skills_taught",
                   _skill_names(store), config.SEARCH_RESULT_LIMIT)
     if not hits:
+        skill = _skill_named(store, query)
+        if skill:  # a valid skill that simply has no course: re-searching would loop forever
+            return ToolResult(OK, {"results": [], "hint": (
+                f"No course teaches {skill['name']}. You can still recommend the skill "
+                "itself; choose courses for the other skills.")})
         return _no_results(store)
     results = []
     for hit in hits:
@@ -163,6 +172,13 @@ def _course_view(session: Session, course: dict) -> dict:
         "missing_prerequisites": [p for p in course["prerequisites"] if p not in done],
         "already_completed": course["id"] in e["completed_courses"],
     }
+
+
+def _skill_named(store: DataStore, query: str) -> dict | None:
+    """The taxonomy skill whose name or ID the query is, ignoring case, spaces and hyphens."""
+    wanted = query.strip().lower().replace("-", " ")
+    return next((s for s in store.skills.values()
+                 if wanted in (s["name"].lower(), s["id"].replace("-", " "))), None)
 
 
 def _no_results(store: DataStore) -> ToolResult:

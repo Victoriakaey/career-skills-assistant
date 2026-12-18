@@ -85,6 +85,9 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
     seen = session.retrieved_ids
     errors: list[str] = []
 
+    if not session.profile_read:
+        errors.append("Call get_my_profile first: recommendations must be based on the employee's profile.")
+
     for rec in sub.skills:
         if rec.skill_id not in store.skills:
             errors.append(f"Skill '{rec.skill_id}' is not in the taxonomy.")
@@ -123,6 +126,18 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
         if len(ids) != len(set(ids)):
             errors.append(f"Duplicate {label} recommendations.")
     return errors
+
+
+def missing_skills_hint(session: Session) -> str:
+    """Computed in code so a small model can pick valid skills instead of reasoning them out.
+    Only jobs that share at least one skill with the employee are listed (realistic next steps)."""
+    store, have = session.store, set(session.employee["skills"])
+    lines = []
+    for jid in sorted(i for i in session.retrieved_ids if i in store.jobs):
+        required = store.jobs[jid]["required_skills"]
+        if set(required) & have:
+            lines.append(f"{jid}: {', '.join(s for s in required if s not in have)}")
+    return "Hint: skills the employee lacks in the jobs you retrieved: " + ("; ".join(lines) or "none yet")
 
 
 def _describe(err: dict) -> str:
