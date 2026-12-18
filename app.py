@@ -8,7 +8,7 @@ click (the agent, the conversation) lives in st.session_state.
 """
 import streamlit as st
 
-from assistant import config
+from assistant import config, prompts
 from assistant.agent import Agent, TurnResult
 from assistant.data import DataStore
 from assistant.tools import Session
@@ -30,18 +30,39 @@ def start_session(user_id: str) -> None:
     """Simulated sign-in: a fresh agent and an empty conversation for this employee."""
     st.session_state.user_id = user_id
     st.session_state.agent = Agent(Session(user_id=user_id, store=store()))
-    st.session_state.turns = []   # [{"result": TurnResult, "handled": bool}]
+    st.session_state.turns = []      # [{"result": TurnResult, "handled": bool}]
+    st.session_state.pending = None  # a request shown immediately, answered on the next run
 
 
 def agent() -> Agent:
     return st.session_state.agent
 
 
-def run_turn(action, label: str) -> None:
-    with st.spinner(f"{label} (local model, this can take 20-40 seconds)…"):
-        result: TurnResult = action()
-    st.session_state.turns.append({"result": result, "handled": False})
+def request(user_text: str, enroll_ids: list[str] | None = None) -> None:
+    """Queue a request and re-run, so the user's message appears before the model answers."""
+    st.session_state.pending = {"text": user_text, "enroll_ids": enroll_ids}
     st.rerun()
+
+
+def answer_pending() -> None:
+    """Show the queued message with a spinner under it, run the agent, then re-run to show the reply."""
+    pending = st.session_state.pending
+    with st.chat_message("user"):
+        st.write(pending["text"])
+    with st.chat_message("assistant"):
+        with st.spinner("Thinking (local model, this can take 20-40 seconds)…"):
+            if pending["enroll_ids"]:
+                result = agent().approve_and_enroll(pending["enroll_ids"])
+            else:
+                result = agent().ask(pending["text"])
+    st.session_state.turns.append({"result": result, "handled": False})
+    st.session_state.pending = None
+    st.rerun()
+
+
+def request_enrollment(course_ids: list[str]) -> None:
+    courses = store().courses
+    request(prompts.approval_message([f"{c} {courses[c]['title']}" for c in course_ids]), course_ids)
 
 
 # --- sidebar ----------------------------------------------------------------------
@@ -80,7 +101,7 @@ def sidebar() -> None:
 
 def chat_column() -> None:
     turns = st.session_state.turns
-    if not turns:
+    if not turns and not st.session_state.pending:
         st.info("Try: *What skills should I develop for my next career opportunity?*")
 
     enrolled = store().enrolled_course_ids(st.session_state.user_id)
@@ -102,8 +123,8 @@ def chat_column() -> None:
             if result.needs_approval and not turn["handled"] and is_last:
                 approval_panel(turn, result)
 
-    if prompt := st.chat_input("Ask about your next career step…"):
-        run_turn(lambda: agent().ask(prompt), "Thinking")
+    if st.session_state.pending:
+        answer_pending()
 
 
 def recommendation_card(result: TurnResult, enrolled: set[str], actionable: bool) -> None:
@@ -113,7 +134,7 @@ def recommendation_card(result: TurnResult, enrolled: set[str], actionable: bool
                                         agent().session_id, enrolled, can_enroll=actionable)
         if actionable and st.button(f"Enroll in selected ({len(ticked)})", disabled=not ticked, type="primary",
                                     key=f"enroll-{result.trace.turn_id}"):
-            run_turn(lambda: agent().approve_and_enroll(ticked), "Enrolling")
+            request_enrollment(ticked)
 
 
 def approval_panel(turn: dict, result: TurnResult) -> None:
@@ -128,7 +149,7 @@ def approval_panel(turn: dict, result: TurnResult) -> None:
         if col_yes.button(f"Confirm ({len(picked)})", type="primary", disabled=not picked,
                           key=f"confirm-{result.trace.turn_id}"):
             turn["handled"] = True
-            run_turn(lambda: agent().approve_and_enroll(picked), "Enrolling")
+            request_enrollment(picked)
         if col_no.button("Cancel", key=f"cancel-{result.trace.turn_id}"):
             turn["handled"] = True
             st.toast("Cancelled. Nothing was enrolled.")
@@ -157,3 +178,7 @@ with chat:
     chat_column()
 with trace:
     trace_column()
+
+# Outside the columns, so Streamlit pins it to the bottom of the page.
+if prompt := st.chat_input("Ask about your next career step…", disabled=bool(st.session_state.pending)):
+    request(prompt)
