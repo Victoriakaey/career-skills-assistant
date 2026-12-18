@@ -15,7 +15,7 @@ from assistant import config, prompts
 from assistant.agent import Agent, TurnResult
 from assistant.schema import AssistantReply
 from assistant.data import DataStore
-from assistant.tools import Session
+from assistant.tools import Session, get_my_profile
 from assistant.trace import Trace
 from ui.recommendations import render_profile, render_recommendations
 from ui.trace_view import render_trace
@@ -110,6 +110,8 @@ def sidebar() -> None:
                                format_func=lambda e: f"{employees[e]['name']} — {employees[e]['current_role']}")
         if user_id != st.session_state.get("user_id"):
             start_session(user_id)
+        # Same function the AI calls, so the sidebar shows exactly what the AI can see.
+        render_profile(get_my_profile(agent().session).data, title="Your profile", show_enrolled=False)
 
         enrolled = [e for e in store().enrollments() if e["employee_id"] == user_id]
         st.markdown("**Your enrollments**")
@@ -167,6 +169,7 @@ def recommendation_card(result: TurnResult, enrolled: set[str], actionable: bool
     with st.container(border=True):
         if profile_calls:  # what the AI actually read this turn, not a fresh copy from the store
             render_profile(profile_calls[-1]["result"])
+            st.divider()
         ticked = render_recommendations(recs, result.trace.turn_id, store(), st.session_state.user_id,
                                         agent().session_id, enrolled, can_enroll=actionable)
         if actionable and st.button(f"Enroll in selected ({len(ticked)})", disabled=not ticked, type="primary",

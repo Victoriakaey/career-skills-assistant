@@ -71,3 +71,14 @@ def test_recommendation_card_lists_the_exact_profile_the_ai_read(monkeypatch, tm
     for expected in ("Data Analyst", "SQL", "Excel", "Tableau", "Data Storytelling",
                      "C01 SQL Fundamentals", "Data engineering"):
         assert expected in card, expected
+
+
+def test_sidebar_shows_the_signed_in_profile_and_follows_the_switch(app):
+    sidebar = lambda: " ".join(m.value for m in app.sidebar.markdown)
+    assert "Your profile" in sidebar()
+    for expected in ("Data Analyst", "SQL", "Tableau", "C01 SQL Fundamentals", "Data engineering"):
+        assert expected in sidebar(), expected
+
+    app.sidebar.selectbox[0].set_value("E002").run()
+    assert "Software Engineer" in sidebar()
+    assert "Data Analyst" not in sidebar()

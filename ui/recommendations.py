@@ -7,16 +7,16 @@ import streamlit as st
 from assistant.data import DataStore
 
 
-def render_profile(profile: dict) -> None:
-    """The profile exactly as get_my_profile returned it to the AI in this turn."""
-    st.markdown("**Based on your profile**")
-    st.markdown(
-        f"- **Current role:** {profile['current_role']}\n"
-        f"- **Skills:** {', '.join(profile['skills']) or 'none'}\n"
-        f"- **Completed courses:** {', '.join(profile['completed_courses']) or 'none'}\n"
-        f"- **Enrolled courses:** {', '.join(profile['enrolled_courses']) or 'none'}\n"
-        f"- **Career interest:** {profile['career_interest']}")
-    st.divider()
+def render_profile(profile: dict, title: str = "Based on your profile", show_enrolled: bool = True) -> None:
+    """A profile in the shape get_my_profile returns it, i.e. exactly what the AI reads."""
+    st.markdown(f"**{title}**")
+    lines = [f"- **Current role:** {profile['current_role']}",
+             f"- **Skills:** {', '.join(profile['skills']) or 'none'}",
+             f"- **Completed courses:** {', '.join(profile['completed_courses']) or 'none'}"]
+    if show_enrolled:
+        lines.append(f"- **Enrolled courses:** {', '.join(profile['enrolled_courses']) or 'none'}")
+    lines.append(f"- **Career interest:** {profile['career_interest']}")
+    st.markdown("\n".join(lines))
 
 
 def render_recommendations(recs: dict, turn_id: str, store: DataStore, user_id: str,
