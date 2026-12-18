@@ -78,7 +78,7 @@ class Agent:
         try:
             result = self.ask(message, trace)
         except Exception:
-            self.session.approved_course_ids.clear()  # a failed turn must not leave approvals behind
+            self.session.approved_course_ids -= set(course_ids)  # undo exactly this call's approval
             raise
 
         # Anything still approved was never executed. Report why, and drop the approval

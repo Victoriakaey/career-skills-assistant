@@ -6,6 +6,9 @@ Layout: sidebar (simulated sign-in, demo controls) · chat (middle) · trace (ri
 Streamlit re-runs this whole script on every click, so everything that must survive a
 click (the agent, the conversation) lives in st.session_state.
 """
+import traceback
+
+import openai
 import streamlit as st
 
 from assistant import config, prompts
@@ -16,6 +19,9 @@ from assistant.tools import Session
 from assistant.trace import Trace
 from ui.recommendations import render_recommendations
 from ui.trace_view import render_trace
+
+# Errors that mean "the model server could not be reached", as opposed to a bug in our code.
+MODEL_UNREACHABLE = (openai.APIConnectionError, ConnectionError, TimeoutError)
 
 st.set_page_config(page_title="Career Skills Assistant", page_icon="🧭", layout="wide")
 
@@ -58,25 +64,32 @@ def answer_pending() -> None:
     st.session_state.pending = None
     with st.chat_message("user"):
         st.write(pending["text"])
-    with st.chat_message("assistant"):
-        with st.spinner("Thinking (local model, this can take 20-40 seconds)…"):
-            try:
-                if pending["enroll_ids"]:
-                    result = agent().approve_and_enroll(pending["enroll_ids"])
-                else:
-                    result = agent().ask(pending["text"])
-            except Exception as exc:  # model server down, timeout, ... : tell the user, keep the page usable
-                result = error_turn(pending["text"], exc)
+    with st.chat_message("assistant"), st.spinner("Thinking (local model, this can take 20-40 seconds)…"):
+        result = run_request(pending)
     st.session_state.turns.append({"result": result, "handled": False})
     st.rerun()
 
 
-def error_turn(user_text: str, exc: Exception) -> TurnResult:
+def run_request(pending: dict) -> TurnResult:
+    """Every failure becomes a visible reply instead of an exception: an uncaught error would
+    stop the script before the chat input renders and leave the page without an input box."""
+    try:
+        if pending["enroll_ids"]:
+            return agent().approve_and_enroll(pending["enroll_ids"])
+        return agent().ask(pending["text"])
+    except MODEL_UNREACHABLE as exc:
+        return error_turn(pending["text"], exc, "I could not reach the model. Check that Ollama is running, "
+                                                "then try again.")
+    except Exception as exc:
+        return error_turn(pending["text"], exc, "Something went wrong on our side. Details are in the trace.")
+
+
+def error_turn(user_text: str, exc: Exception, explanation: str) -> TurnResult:
     trace = Trace(agent().session_id, st.session_state.user_id, user_text)
-    trace.note(f"{type(exc).__name__}: {exc}")
+    trace.note("".join(traceback.format_exception(exc)))
     reply = AssistantReply(type="chat", message=(
-        f"Sorry, I could not reach the model ({type(exc).__name__}). Nothing was changed. "
-        "Check that Ollama is running, then try again."))
+        f"Sorry: {explanation} ({type(exc).__name__}) "
+        "Your enrollments in the sidebar show what was actually saved."))
     trace.finish(reply.model_dump())
     return TurnResult(reply, trace, failed=True)
 

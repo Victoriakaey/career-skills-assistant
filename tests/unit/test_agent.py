@@ -5,6 +5,8 @@ not whether the model behaves well; that is what tests/scenarios.py measures.
 """
 import json
 
+import pytest
+
 from assistant import config
 from assistant.agent import Agent
 from assistant.llm import LLMResponse, ToolCall
@@ -142,8 +144,7 @@ def test_approval_expires_when_the_model_call_fails(make_session):
     def boom(messages, tools):
         raise ConnectionError("down")
 
-    try:
+    session.approve(["C09"])  # an approval from elsewhere: not this call's to undo
+    with pytest.raises(ConnectionError):
         Agent(session, chat_fn=boom).approve_and_enroll(["C03"])
-    except ConnectionError:
-        pass
-    assert session.approved_course_ids == set()
+    assert session.approved_course_ids == {"C09"}
