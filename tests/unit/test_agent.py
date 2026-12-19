@@ -141,3 +141,23 @@ def test_missing_message_gets_the_default_text_and_a_trace_note(make_session):
     assert result.reply.type == "recommendation"
     assert result.reply.message == prompts.DEFAULT_RECOMMENDATION_MESSAGE
     assert any("no message" in s["message"] for s in result.trace.steps if s["type"] == "note")
+
+
+def test_reply_cannot_claim_an_enrollment_that_is_waiting_for_approval(make_session, store):
+    """Seen in the browser after a few turns: 'You're now enrolled' while the panel was still waiting."""
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C09"})), text("Great! You're now enrolled in C09."),
+                      text("Sure."))
+    agent = Agent(make_session(), chat_fn=model)
+    result = agent.ask("Please enroll me in C09.")
+    assert result.reply.message == "Please confirm C09 Cloud Basics below. You are not enrolled in it yet."
+    assert any("You're now enrolled" in s["message"] for s in result.trace.steps if s["type"] == "note")  # kept for review
+    agent.ask("ok")
+    assert "now enrolled" not in str(model.received[-1])   # the false claim does not reach later turns
+
+
+def test_reply_names_what_was_enrolled_and_what_still_waits(make_session):
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"}), ("enroll_in_course", {"course_id": "C09"})),
+                      text("All done!"))
+    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])   # the model adds C09 by itself
+    assert result.reply.message == ("You are enrolled in C03 Python for Data. "
+                                    "Please confirm C09 Cloud Basics below. You are not enrolled in it yet.")

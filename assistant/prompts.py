@@ -81,6 +81,14 @@ def recommendations_context(recs: dict, course_titles: dict[str, str], job_title
     return "\n".join(lines)
 
 
+def waiting_for_approval(enrolled: list[str], waiting: list[str]) -> str:
+    """The reply whenever the confirmation panel is shown. Written by code, because the model
+    sometimes announced an enrollment that was still waiting for the employee's approval."""
+    done = f"You are enrolled in {', '.join(enrolled)}. " if enrolled else ""
+    them = "it" if len(waiting) == 1 else "them"
+    return f"{done}Please confirm {', '.join(waiting)} below. You are not enrolled in {them} yet."
+
+
 def enroll_nudge(course_ids: list[str]) -> str:
     """Sent when the employee approved courses but the model ended the turn without trying to enroll them."""
     return (f"[system] The employee approved {', '.join(course_ids)}, but enroll_in_course was not called "

@@ -46,6 +46,12 @@ def agent() -> Agent:
     return st.session_state.agent
 
 
+def busy() -> bool:
+    """True while a request is queued or running. Every control is drawn disabled then: a click
+    makes Streamlit abandon the running script, and the answer would be lost with it."""
+    return bool(st.session_state.pending)
+
+
 def request(user_text: str, enroll_ids: list[str] | None = None) -> None:
     """Queue a request and re-run, so the user's message appears before the model answers."""
     st.session_state.pending = {"text": user_text, "enroll_ids": enroll_ids}
@@ -65,8 +71,8 @@ def answer_pending() -> None:
     with st.chat_message("user"):
         st.write(pending["text"])
     with st.chat_message("assistant"), st.spinner("Thinking (local model, this can take 20-40 seconds)…"):
-        result = run_request(pending)
-    st.session_state.turns.append({"result": result, "handled": False})
+        # Saved before the spinner closes: an interrupted script stops at its next Streamlit call.
+        st.session_state.turns.append({"result": run_request(pending), "handled": False})
     st.rerun()
 
 
@@ -111,7 +117,8 @@ def sidebar() -> None:
         st.header("🧭 Career Skills Assistant")
         st.caption("Simulated sign-in. The assistant can only read this employee's record.")
         user_id = st.selectbox("Signed in as", list(employees),
-                               format_func=lambda e: f"{employees[e]['name']} — {employees[e]['current_role']}")
+                               format_func=lambda e: f"{employees[e]['name']} — {employees[e]['current_role']}",
+                               disabled=bool(st.session_state.get("pending")))  # no session yet on the first run
         if user_id != st.session_state.get("user_id"):
             start_session(user_id)
         # Same function the AI calls, so the sidebar shows exactly what the AI can see.
@@ -128,9 +135,9 @@ def sidebar() -> None:
         st.divider()
         st.markdown("**Demo controls**")
         agent().injection_defense = st.toggle(
-            "Injection defense", value=config.INJECTION_DEFENSE,
+            "Injection defense", value=config.INJECTION_DEFENSE, disabled=busy(),
             help="Rejects recommended roles that share no skills with the employee.")
-        if st.button("Reset demo data", help="Forget all enrollments and feedback; restart the chat."):
+        if st.button("Reset demo data", disabled=busy(), help="Forget all enrollments and feedback; restart the chat."):
             store().reset()
             start_session(user_id)
             st.rerun()
@@ -149,9 +156,6 @@ def chat_column() -> None:
     latest_rec = max((i for i, t in enumerate(turns) if t["result"].reply.recommendations), default=-1)
     for i, turn in enumerate(turns):
         render_turn(turn, enrolled, actionable=i == latest_rec, is_last=i == len(turns) - 1)
-
-    if st.session_state.pending:
-        answer_pending()
 
 
 def render_turn(turn: dict, enrolled: set[str], actionable: bool, is_last: bool) -> None:
@@ -179,8 +183,8 @@ def recommendation_card(result: TurnResult, enrolled: set[str], actionable: bool
             render_profile(profile_calls[-1]["result"])
             st.divider()
         ticked = render_recommendations(recs, result.trace.turn_id, store(), st.session_state.user_id,
-                                        agent().session_id, enrolled, can_enroll=actionable)
-        if actionable and st.button(f"Enroll in selected ({len(ticked)})", disabled=not ticked, type="primary",
+                                        agent().session_id, enrolled, can_enroll=actionable, locked=busy())
+        if actionable and st.button(f"Enroll in selected ({len(ticked)})", disabled=busy() or not ticked, type="primary",
                                     key=f"enroll-{result.trace.turn_id}"):
             request_enrollment(ticked)
 
@@ -191,14 +195,14 @@ def approval_panel(turn: dict, result: TurnResult) -> None:
     with st.container(border=True):
         st.markdown("**Confirm enrollment**")
         picked = [cid for cid in result.needs_approval
-                  if st.checkbox(f"{cid} · {courses[cid]['title']}", value=True,
+                  if st.checkbox(f"{cid} · {courses[cid]['title']}", value=True, disabled=busy(),
                                  key=f"approve-{result.trace.turn_id}-{cid}")]
         col_yes, col_no = st.columns(2)
-        if col_yes.button(f"Confirm ({len(picked)})", type="primary", disabled=not picked,
+        if col_yes.button(f"Confirm ({len(picked)})", type="primary", disabled=busy() or not picked,
                           key=f"confirm-{result.trace.turn_id}"):
             turn["handled"] = True
             request_enrollment(picked)
-        if col_no.button("Cancel", key=f"cancel-{result.trace.turn_id}"):
+        if col_no.button("Cancel", disabled=busy(), key=f"cancel-{result.trace.turn_id}"):
             turn["handled"] = True
             st.toast("Cancelled. Nothing was enrolled.")
             st.rerun()
@@ -213,7 +217,8 @@ def trace_column() -> None:
         st.caption("Each turn's model calls, tool calls, validation and timing appear here.")
         return
     labels = [f"Turn {i + 1}: {t['result'].trace.user_message[:40]}" for i, t in enumerate(turns)]
-    chosen = st.selectbox("Turn", range(len(turns)), index=len(turns) - 1, format_func=lambda i: labels[i])
+    chosen = st.selectbox("Turn", range(len(turns)), index=len(turns) - 1, format_func=lambda i: labels[i],
+                          disabled=busy())
     result: TurnResult = turns[chosen]["result"]
     render_trace(result.trace, result.reply.model_dump())
 
@@ -228,5 +233,10 @@ with trace:
     trace_column()
 
 # Outside the columns, so Streamlit pins it to the bottom of the page.
-if prompt := st.chat_input("Ask about your next career step…", disabled=bool(st.session_state.pending)):
+if prompt := st.chat_input("Ask about your next career step…", disabled=busy()):
     request(prompt)
+
+# Last, so that every control above is already drawn disabled while the model runs.
+if busy():
+    with chat:
+        answer_pending()

@@ -85,3 +85,26 @@ def test_sidebar_shows_the_signed_in_profile_and_follows_the_switch(app):
     app.sidebar.selectbox[0].set_value("E002").run()
     assert "Software Engineer" in profile_block()
     assert "Data Analyst" not in profile_block()
+
+
+def test_every_control_is_locked_while_the_model_is_thinking(monkeypatch, tmp_path):
+    """A click during the 20-40 s wait makes Streamlit drop the running script, and the question and
+    its answer with it. The fake model freezes the second request mid-answer so we can look at the page."""
+    import streamlit as st
+    from tests.fakes import GOOD, SEARCHES, FakeModel, calls
+    model = FakeModel(SEARCHES, calls(("submit_recommendations", GOOD)))
+    monkeypatch.setattr(llm, "chat", lambda m, t: model(m, t) if model.responses else st.stop())
+    monkeypatch.setenv("STATE_DIR", str(tmp_path / "state"))
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
+
+    def controls():
+        return [*app.chat_input, *app.selectbox, *app.toggle, *app.button, *app.checkbox, *app.get("feedback")]
+
+    app.chat_input[0].set_value("What should I learn?").run()
+    assert len(app.checkbox) == 2 and not any(c.disabled for c in app.checkbox)   # usable when idle
+    kinds_when_idle = {type(c).__name__ for c in controls()}
+
+    app.chat_input[0].set_value("Tell me more").run()
+    assert {type(c).__name__ for c in controls()} == kinds_when_idle   # all drawn before the model runs
+    still_open = [c for c in controls() if not getattr(c, "disabled", None) and not c.proto.disabled]
+    assert still_open == []

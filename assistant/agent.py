@@ -28,7 +28,7 @@ from typing import Callable
 from assistant import config, llm, prompts
 from assistant.schema import (SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, skills_to_add_hint,
                               validate_submission)
-from assistant.tools import ERROR, TOOL_SPECS, Session, run_tool
+from assistant.tools import ERROR, EXECUTED, TOOL_SPECS, Session, run_tool
 from assistant.trace import Trace
 
 ChatFn = Callable[[list[dict], list[dict]], llm.LLMResponse]
@@ -65,8 +65,10 @@ class Agent:
 
         result = self._run_turn(messages, trace)
 
-        self._remember(user_message, result.reply)
         result.needs_approval = sorted(self.session.requested_course_ids)
+        if result.needs_approval and not result.failed:
+            self._state_what_is_enrolled(result)
+        self._remember(user_message, result.reply)
         trace.finish(result.reply.model_dump())
         return result
 
@@ -179,6 +181,17 @@ class Agent:
             return {"accepted": False}, TurnResult(failure, trace, failed=True)
         return {"accepted": False, "errors": errors, "hint": missing_skills_hint(self.session),
                 "fix": f"{skills_to_add_hint(self.session, call.arguments)} {prompts.SUBMIT_REJECTED_FIX}".strip()}, None
+
+    def _state_what_is_enrolled(self, result: TurnResult) -> None:
+        """Replace the model's text while a course waits for approval; the trace keeps the original."""
+        def titles(course_ids: list[str]) -> list[str]:
+            return [f"{cid} {self.session.store.courses[cid]['title']}" for cid in course_ids]
+
+        enrolled = [c["args"]["course_id"] for c in result.trace.tool_calls("enroll_in_course")
+                    if c["status"] == EXECUTED]
+        result.trace.note(f"Waiting for approval: code wrote the reply. The model's text was: {result.reply.message}")
+        message = prompts.waiting_for_approval(titles(enrolled), titles(result.needs_approval))
+        result.reply = result.reply.model_copy(update={"message": message})
 
     # --- memory ------------------------------------------------------------------------
 

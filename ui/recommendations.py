@@ -20,13 +20,14 @@ def render_profile(profile: dict, title: str = "Based on your profile", show_enr
 
 
 def render_recommendations(recs: dict, turn_id: str, store: DataStore, user_id: str,
-                           session_id: str, enrolled: set[str], can_enroll: bool) -> list[str]:
-    """Draws the cards. Returns the course IDs currently ticked for enrollment."""
+                           session_id: str, enrolled: set[str], can_enroll: bool, locked: bool) -> list[str]:
+    """Draws the cards. Returns the course IDs currently ticked for enrollment.
+    locked: the assistant is answering, so nothing on the card may be clicked."""
     st.markdown("**Skills to build**")
     for rec in recs["skills"]:
         name = store.skill_name(rec["skill_id"])
         _row(f"**{name}** — {rec['reason']}", f"source: {', '.join(rec['source_job_ids'])}",
-             ("skill", rec["skill_id"]), turn_id, store, user_id, session_id)
+             ("skill", rec["skill_id"]), turn_id, store, user_id, session_id, locked)
 
     st.markdown("**Courses to take**")
     ticked = []
@@ -41,29 +42,29 @@ def render_recommendations(recs: dict, turn_id: str, store: DataStore, user_id: 
             if cid in enrolled:
                 st.write("✅")
             elif st.checkbox("pick", key=f"pick-{turn_id}-{cid}", label_visibility="collapsed",
-                             disabled=not can_enroll):
+                             disabled=locked or not can_enroll):
                 ticked.append(cid)
         with col_text:
             _row(f"**{cid} · {c['title']}** — {rec['reason']}", f"{meta} · source: {cid}",
-                 ("course", cid), turn_id, store, user_id, session_id)
+                 ("course", cid), turn_id, store, user_id, session_id, locked)
 
     st.markdown("**Roles to consider**")
     for rec in recs["roles"]:
         title = store.jobs[rec["job_id"]]["title"]
         _row(f"**{rec['job_id']} · {title}** — {rec['reason']}", f"source: {rec['job_id']}",
-             ("role", rec["job_id"]), turn_id, store, user_id, session_id)
+             ("role", rec["job_id"]), turn_id, store, user_id, session_id, locked)
     return ticked
 
 
 def _row(text: str, caption: str, item: tuple[str, str], turn_id: str,
-         store: DataStore, user_id: str, session_id: str) -> None:
+         store: DataStore, user_id: str, session_id: str, locked: bool) -> None:
     col_text, col_vote = st.columns([10, 2])
     with col_text:
         st.markdown(text)
         st.caption(caption)
     with col_vote:
         key = f"vote-{turn_id}-{item[0]}-{item[1]}"
-        st.feedback("thumbs", key=key, on_change=_save_vote,
+        st.feedback("thumbs", key=key, disabled=locked, on_change=_save_vote,
                     args=(key, item, turn_id, store, user_id, session_id))
 
 
