@@ -138,6 +138,8 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
             errors.append(f"Course '{rec.course_id}' teaches nothing the employee lacks.")
         elif not set(course["skills_taught"]) & set(skill_ids) and rec.course_id not in needed_first:
             instead = _better_course(session, skill_ids, [r.course_id for r in sub.courses])
+            if not instead and len(sub.courses) > config.COURSE_COUNT[0]:
+                instead = "Remove it."
             if instead:  # no alternative in the catalog: accept it rather than demand the impossible
                 errors.append(f"Course '{rec.course_id}' teaches none of the recommended skills. {instead}")
 

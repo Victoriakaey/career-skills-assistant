@@ -180,3 +180,10 @@ def test_off_topic_course_is_accepted_when_the_catalog_has_no_better_one(make_se
     store.add_enrollment({"employee_id": "E003", "course_id": "C01"})  # the only other course for these skills
     skills = ("roadmapping", "sql", "data-storytelling")
     assert _validate_courses(make_session("E003"), skills, ("C10", "C03"), "J03") == []
+
+
+def test_third_off_topic_course_must_be_removed_when_there_is_no_replacement(make_session):
+    """Two courses are enough, so an off-topic third one is never worth accepting."""
+    skills = ("roadmapping", "sql", "data-storytelling")
+    assert _validate_courses(make_session("E003"), skills, ("C10", "C01", "C03"), "J03") == [
+        "Course 'C03' teaches none of the recommended skills. Remove it."]
