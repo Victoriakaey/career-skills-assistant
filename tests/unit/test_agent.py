@@ -8,6 +8,7 @@ import json
 import pytest
 
 from assistant import config
+from assistant import prompts
 from assistant.agent import Agent
 from tests.fakes import GOOD, SEARCHES, FakeModel, calls, text
 
@@ -131,3 +132,12 @@ def test_plain_text_before_any_course_search_is_sent_to_the_catalog_first(make_s
     result = Agent(make_session(), chat_fn=model).ask("Which roles could I move into?")
     assert "search_courses" in model.received[2][-1]["content"]
     assert result.reply.type == "recommendation"
+
+
+def test_missing_message_gets_the_default_text_and_a_trace_note(make_session):
+    no_message = {k: v for k, v in GOOD.items() if k != "message"}
+    model = FakeModel(SEARCHES, calls(("submit_recommendations", no_message)))
+    result = Agent(make_session(), chat_fn=model).ask("What should I learn?")
+    assert result.reply.type == "recommendation"
+    assert result.reply.message == prompts.DEFAULT_RECOMMENDATION_MESSAGE
+    assert any("no message" in s["message"] for s in result.trace.steps if s["type"] == "note")

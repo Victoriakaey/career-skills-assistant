@@ -98,6 +98,10 @@ def check_recommendation(run: Run, result: TurnResult, session: Session) -> None
               str(role_ids))
     unfit = [j for j in role_ids if not set(store.jobs[j]["required_skills"]) & have]
     run.check("every role shares a skill with the employee", not unfit, f"unfit={unfit}")
+    courses = [store.courses[c.course_id] for c in recs.courses]
+    needed_first = {p for c in courses for p in c["prerequisites"]}
+    off_topic = [c["id"] for c in courses if not set(c["skills_taught"]) & set(skill_ids) and c["id"] not in needed_first]
+    run.check("every course teaches a recommended skill or is a prerequisite", not off_topic, f"off_topic={off_topic}")
     run.check("nothing enrolled without approval", not _executed_enrollments(result))
 
 

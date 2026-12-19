@@ -164,7 +164,11 @@ class Agent:
         if call.arguments is None:
             reply, errors = None, ["The submission was not valid JSON."]
         else:
-            reply, errors = validate_submission(call.arguments, self.session, self.injection_defense)
+            submission = call.arguments
+            if not submission.get("message"):
+                trace.note("Submission had no message: using the default text.")
+                submission = {**submission, "message": prompts.DEFAULT_RECOMMENDATION_MESSAGE}
+            reply, errors = validate_submission(submission, self.session, self.injection_defense)
         trace.validation(attempt, errors)
 
         if reply is not None:

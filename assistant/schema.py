@@ -122,6 +122,9 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
                 errors.append(f"Job '{jid}' does not require skill '{rec.skill_id}'.")
 
     enrolled = store.enrolled_course_ids(session.user_id)
+    skill_ids = [r.skill_id for r in sub.skills]
+    needed_first = {p for r in sub.courses if r.course_id in store.courses
+                    for p in store.courses[r.course_id]["prerequisites"]}
     for rec in sub.courses:
         if rec.course_id not in seen:
             errors.append(f"Course '{rec.course_id}' was not retrieved this turn.")
@@ -133,6 +136,10 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
             errors.append(f"The employee is already enrolled in '{rec.course_id}'.")
         if not set(course["skills_taught"]) - have:
             errors.append(f"Course '{rec.course_id}' teaches nothing the employee lacks.")
+        elif not set(course["skills_taught"]) & set(skill_ids) and rec.course_id not in needed_first:
+            instead = _better_course(session, skill_ids, [r.course_id for r in sub.courses])
+            if instead:  # no alternative in the catalog: accept it rather than demand the impossible
+                errors.append(f"Course '{rec.course_id}' teaches none of the recommended skills. {instead}")
 
     for rec in sub.roles:
         if rec.job_id not in seen:
@@ -147,6 +154,19 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
         if len(ids) != len(set(ids)):
             errors.append(f"Duplicate {label} recommendations.")
     return errors
+
+
+def _better_course(session: Session, skill_ids: list[str], submitted: list[str]) -> str:
+    """How to replace an off-topic course. Told only that it was wrong, the model invented another ID."""
+    store = session.store
+    unavailable = {*submitted, *session.employee["completed_courses"], *store.enrolled_course_ids(session.user_id)}
+    options = [c for c in store.courses.values()
+               if c["id"] not in unavailable and set(c["skills_taught"]) & set(skill_ids)]
+    found = [c["id"] for c in options if c["id"] in session.retrieved_ids]
+    if found:
+        return f"Use {' or '.join(found)} instead."
+    skills = [s for s in skill_ids if any(s in c["skills_taught"] for c in options)]
+    return f"Call search_courses with '{skills[0]}' and use a course it returns." if skills else ""
 
 
 def missing_skills_hint(session: Session) -> str:

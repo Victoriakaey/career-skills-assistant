@@ -20,7 +20,7 @@ CONTEXT_WINDOW = int(os.getenv("CONTEXT_WINDOW", "16384"))  # used to warn befor
 
 # Hard limits enforced in code, never left to the model.
 MAX_MODEL_CALLS_PER_TURN = 12     # stops a runaway tool-calling loop
-MAX_SUBMIT_ATTEMPTS = 3           # recommendation validation retries
+MAX_SUBMIT_ATTEMPTS = 4           # recommendation validation retries
 MAX_FORMAT_NUDGES = 2             # "you searched, now submit" reminders
 
 # Recommendation shape required by the brief.

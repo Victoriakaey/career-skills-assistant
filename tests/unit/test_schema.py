@@ -148,3 +148,35 @@ def test_hint_names_the_skills_to_add_from_the_recommended_role(make_session):
     assert skills_to_add_hint(session, {**raw, "skills": raw["skills"] + [{"skill_id": "mlops"}]}) == ""
     assert skills_to_add_hint(session, {"skills": "junk", "roles": None}) == ""   # malformed input never crashes
     assert skills_to_add_hint(session, None) == ""
+
+
+def _validate_courses(session, skills, courses, job):
+    session.profile_read = True
+    session.retrieved_ids |= {job, *courses}
+    raw = {"skills": [{"reason": "r", "skill_id": s} for s in skills],
+           "courses": [{"reason": "r", "course_id": c} for c in courses],
+           "roles": [{"reason": "r", "job_id": job}], "message": "m"}
+    return validate_submission(raw, session)[1]
+
+
+def test_course_must_teach_a_recommended_skill(make_session):
+    """Seen 6/6 with the real model: Daniel got Python next to roadmapping, SQL and storytelling."""
+    skills = ("roadmapping", "sql", "data-storytelling")
+    off_topic = "Course 'C03' teaches none of the recommended skills. "
+    assert _validate_courses(make_session("E003"), skills, ("C10", "C03"), "J03") == [
+        off_topic + "Call search_courses with 'sql' and use a course it returns."]
+    session = make_session("E003")
+    session.retrieved_ids.add("C01")   # already found a better one: name it
+    assert _validate_courses(session, skills, ("C10", "C03"), "J03") == [off_topic + "Use C01 instead."]
+    assert _validate_courses(make_session("E003"), skills, ("C10", "C01"), "J03") == []
+
+
+def test_prerequisite_of_a_recommended_course_is_allowed(make_session):
+    # C06 Airflow requires C03 Python, so C03 belongs even though python is not one of the three.
+    assert _validate_courses(make_session("E001"), ("airflow", "cloud", "data-modeling"), ("C06", "C03"), "J02") == []
+
+
+def test_off_topic_course_is_accepted_when_the_catalog_has_no_better_one(make_session, store):
+    store.add_enrollment({"employee_id": "E003", "course_id": "C01"})  # the only other course for these skills
+    skills = ("roadmapping", "sql", "data-storytelling")
+    assert _validate_courses(make_session("E003"), skills, ("C10", "C03"), "J03") == []

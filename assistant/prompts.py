@@ -58,6 +58,13 @@ RECOMMENDATION_FAILED = (
     "Please ask again."
 )
 
+# Used when a submission has no message. A missing greeting is not worth rejecting good
+# recommendations for; the trace notes that this text came from code, not the model.
+DEFAULT_RECOMMENDATION_MESSAGE = (
+    "Here are my recommendations, based on your profile and career interest. "
+    "The reason next to each one explains why it fits you."
+)
+
 LOOP_GUARD_MESSAGE = "Sorry, that took too many steps. Please try asking again."
 
 
