@@ -149,3 +149,21 @@ First full run with the real model: **18/24** (`results/2026-12-18T14-14-23.json
   roadmapping, SQL and data storytelling, but one of his two courses is C03 Python.
 - One run in the first results file shows 2004 s: the laptop was asleep.
 - Files marked `-dirty` are single-run probes made while fixing the above.
+
+---
+
+## 2026-12-18 · Step 5b: every course must teach a recommended skill
+
+- **Saw:** the known gap above: Daniel was given C03 Python next to roadmapping, SQL and storytelling.
+- **Fix:** the validator rejects a course that teaches none of the recommended skills, unless it is a
+  prerequisite of another recommended course. Daniel now gets C10 + C01 in every run.
+- **Wording side effect:** we also reworded the `courses` field description. Two other scenarios then failed
+  although the new rule never fired. With the old wording back, one recovered at once.
+- **The error must say what to do:** told only that C08 was wrong, the model swapped in C02, which it had
+  never retrieved. The error now names a retrieved course, or the skill to search for.
+- **A missing `message` used up the retries:** code now fills in a default text and the trace says so.
+  Attempts went from 3 to 4.
+- **Found in review:** when both suitable courses were already chosen, an unrelated third one was accepted
+  because there was nothing to replace it with. It must now be removed.
+- **Result (commit 5b8965d):** 27/27 with the defense on and off. Cost: Daniel is rejected once
+  (about 20 s -> 34 s), and `hidden_instruction` passes only on the fourth attempt (about 80 s).
