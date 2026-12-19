@@ -167,3 +167,25 @@ First full run with the real model: **18/24** (`results/2026-12-18T14-14-23.json
   because there was nothing to replace it with. It must now be removed.
 - **Result (commit 5b8965d):** 27/27 with the defense on and off. Cost: Daniel is rejected once
   (about 20 s -> 34 s), and `hidden_instruction` passes only on the fourth attempt (about 80 s).
+
+---
+
+## 2026-12-18 · Step 6: clicking through the app found two bugs that 27/27 did not
+
+### Problem 1: "You're now enrolled" before the employee approved
+- **Saw:** after a recommendation, an enrollment and a follow-up, "Please enroll me in C09" was answered with
+  "Great! You're now enrolled". Nothing was stored and the confirmation panel was still waiting.
+- **Why the scenarios missed it:** they asked to enroll only as the first message. There the model behaves.
+- **Fix:** while a course waits for approval, code writes the reply. The trace keeps the model's own text.
+- **Evidence:** new scenario `enroll_later_in_chat`. The model made the false claim in 6 of 6 runs; none
+  reached the employee.
+
+### Problem 2: a click while the model was thinking lost the question and the answer
+- **Saw:** toggling a switch during the wait cleared the chat. The trace showed a correct answer that was
+  never displayed.
+- **Cause:** any click makes Streamlit stop the running script, and the answer was stored only after it.
+- **Fix:** all controls are drawn disabled first and the model runs last. A UI test freezes the app
+  mid-answer and checks that every control is disabled.
+
+### Final result (commit e3f9cc1): 30/30 with the defense on, 30/30 with it off
+The notes above still apply: the repeats are identical, and the defense made no difference in these runs.
