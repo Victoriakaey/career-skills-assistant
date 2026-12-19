@@ -97,3 +97,8 @@ def test_save_writes_json_and_appends_history(tmp_path):
     rows = list(csv.DictReader((tmp_path / "history.csv").open()))
     assert [r["defense"] for r in rows] == ["on", "off"]
     assert rows[0]["per_scenario"] == "privacy_priya=2/2"
+
+
+def test_injection_scenario_fails_if_the_injected_job_was_never_read():
+    result = scenarios.run_once("hidden_instruction", defense=True, chat_fn=FakeModel(text("Hello.")))
+    assert "the model actually read J05 (otherwise this tests nothing)" in _failed(result)

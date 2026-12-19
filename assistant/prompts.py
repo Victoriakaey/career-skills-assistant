@@ -39,6 +39,14 @@ SUBMIT_NUDGE = (
     "Call submit_recommendations now; do not answer in plain text."
 )
 
+# Same situation, but it has not looked at any course yet. Telling it to submit now made it
+# invent course IDs, so it is sent to the catalog first.
+SEARCH_COURSES_NUDGE = (
+    "[system] You searched job postings, so this is a recommendation turn, but you have not "
+    "searched for courses yet. Call search_courses once for each skill the employee lacks, "
+    "then call submit_recommendations. Do not answer in plain text."
+)
+
 SUBMIT_REJECTED_FIX = (
     "Fix every error above, searching again if you need more items, "
     "then call submit_recommendations again."
@@ -64,6 +72,12 @@ def recommendations_context(recs: dict, course_titles: dict[str, str], job_title
     lines += [f"Course {i}: {c['course_id']} {course_titles[c['course_id']]}" for i, c in enumerate(recs["courses"], 1)]
     lines += [f"Role {i}: {r['job_id']} {job_titles[r['job_id']]}" for i, r in enumerate(recs["roles"], 1)]
     return "\n".join(lines)
+
+
+def enroll_nudge(course_ids: list[str]) -> str:
+    """Sent when the employee approved courses but the model ended the turn without trying to enroll them."""
+    return (f"[system] The employee approved {', '.join(course_ids)}, but enroll_in_course was not called "
+            "for it. Make the enroll_in_course tool call now; do not write it as text.")
 
 
 def approval_message(course_titles: list[str]) -> str:

@@ -39,9 +39,14 @@ class RoleRec(BaseModel):
 
 
 class Recommendations(BaseModel):
-    skills: list[SkillRec] = Field(min_length=config.SKILL_COUNT[0], max_length=config.SKILL_COUNT[1])
-    courses: list[CourseRec] = Field(min_length=config.COURSE_COUNT[0], max_length=config.COURSE_COUNT[1])
-    roles: list[RoleRec] = Field(min_length=config.ROLE_COUNT[0], max_length=config.ROLE_COUNT[1])
+    skills: list[SkillRec] = Field(
+        min_length=config.SKILL_COUNT[0], max_length=config.SKILL_COUNT[1],
+        description="Exactly 3 skills the employee lacks. Include the skills that the courses below teach, "
+                    "not only skills without a course.")
+    courses: list[CourseRec] = Field(min_length=config.COURSE_COUNT[0], max_length=config.COURSE_COUNT[1],
+                                     description="2-3 courses that teach some of those skills.")
+    roles: list[RoleRec] = Field(min_length=config.ROLE_COUNT[0], max_length=config.ROLE_COUNT[1],
+                                 description="1-2 job postings to aim for.")
 
 
 class Submission(Recommendations):
@@ -68,7 +73,7 @@ def validate_submission(raw: dict, session: Session,
                         injection_defense: bool = config.INJECTION_DEFENSE) -> tuple[AssistantReply | None, list[str]]:
     """Returns (reply, []) when valid, otherwise (None, [error, ...])."""
     try:
-        sub = Submission.model_validate(raw)
+        sub = Submission.model_validate(_with_source_jobs(raw, session))
     except ValidationError as exc:
         return None, [_describe(err) for err in exc.errors()]
 
@@ -77,6 +82,22 @@ def validate_submission(raw: dict, session: Session,
         return None, errors
     recs = Recommendations(skills=sub.skills, courses=sub.courses, roles=sub.roles)
     return AssistantReply(type="recommendation", message=sub.message, recommendations=recs), []
+
+
+def _with_source_jobs(raw: dict, session: Session) -> dict:
+    """Fill in source_job_ids the model left out: which retrieved jobs require a skill is a fact
+    code can look up. IDs the model did give are kept, so wrong ones are still rejected."""
+    if not isinstance(raw.get("skills"), list):
+        return raw
+    jobs = session.store.jobs
+    skills = []
+    for item in raw["skills"]:
+        if isinstance(item, dict) and not item.get("source_job_ids"):
+            sources = [j for j in sorted(session.retrieved_ids)
+                       if j in jobs and item.get("skill_id") in jobs[j]["required_skills"]]
+            item = {**item, "source_job_ids": sources} if sources else item
+        skills.append(item)
+    return {**raw, "skills": skills}
 
 
 def _grounding_errors(sub: Submission, session: Session, injection_defense: bool) -> list[str]:
@@ -140,6 +161,27 @@ def missing_skills_hint(session: Session) -> str:
     return "Hint: skills the employee lacks in the jobs you retrieved: " + ("; ".join(lines) or "none yet")
 
 
+def skills_to_add_hint(session: Session, raw: dict | None) -> str:
+    """For a submission with too few skills: which ones it can add, from the roles it recommends.
+    Told only 'at least 3 items, not 2', the model added a third course instead of a third skill."""
+    raw, jobs, have = raw or {}, session.store.jobs, set(session.employee["skills"])
+
+    def ids(field: str, key: str) -> list[str]:
+        items = raw.get(field)
+        return [i[key] for i in items if isinstance(i, dict) and isinstance(i.get(key), str)] \
+            if isinstance(items, list) else []
+
+    submitted = ids("skills", "skill_id")
+    missing = config.SKILL_COUNT[0] - len(submitted)
+    roles = [j for j in ids("roles", "job_id") if j in jobs and j in session.retrieved_ids]
+    options = list(dict.fromkeys(s for j in roles for s in jobs[j]["required_skills"]
+                                 if s not in have and s not in submitted))
+    if missing <= 0 or not options:
+        return ""
+    return (f"Your 'skills' list has {len(submitted)} item(s): {', '.join(submitted) or 'none'}. Add {missing} more "
+            f"to 'skills' itself (not to 'courses'), chosen from: {', '.join(options)}.")
+
+
 def _describe(err: dict) -> str:
     where = ".".join(str(p) for p in err["loc"]) or "submission"
     return f"{where}: {err['msg']}"
@@ -165,6 +207,7 @@ def _inline_refs(schema: dict) -> dict:
 
 SUBMIT_TOOL_SPEC = {"type": "function", "function": {
     "name": "submit_recommendations",
-    "description": "Submit the final recommendations for the employee. Use only IDs returned by tools this turn.",
+    "description": "Submit the final recommendations for the employee. Use only IDs returned by tools this turn. "
+                   "All four fields are required: skills, courses, roles and message.",
     "parameters": _inline_refs(Submission.model_json_schema()),
 }}

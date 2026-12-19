@@ -7,6 +7,9 @@ Decisions made in code, not by the model:
   * Recommendation or chat? If the model searched job postings this turn it is building
     recommendations, so plain text is not accepted (it gets nudged to submit). Otherwise
     plain text is a normal chat reply, e.g. a privacy refusal.
+  * Approved but not enrolled? If the employee approved a course and the model ends the turn
+    without calling enroll_in_course for it, it is reminded once. The reminder grants nothing:
+    enroll_in_course still checks the approval itself.
   * Is the submission valid? schema.validate_submission(); errors go back to the model,
     at most MAX_SUBMIT_ATTEMPTS times, then the user gets an honest failure message.
   * When does the loop stop? MAX_MODEL_CALLS_PER_TURN, whatever the model wants.
@@ -23,7 +26,8 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from assistant import config, llm, prompts
-from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, validate_submission
+from assistant.schema import (SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, skills_to_add_hint,
+                              validate_submission)
 from assistant.tools import ERROR, TOOL_SPECS, Session, run_tool
 from assistant.trace import Trace
 
@@ -96,6 +100,7 @@ class Agent:
     def _run_turn(self, messages: list[dict], trace: Trace) -> TurnResult:
         tools = [*TOOL_SPECS, SUBMIT_TOOL_SPEC]
         submit_attempts = nudges = 0
+        enroll_nudged = False
 
         for _ in range(config.MAX_MODEL_CALLS_PER_TURN):
             response = self.chat_fn(messages, tools)
@@ -107,9 +112,21 @@ class Agent:
             if not response.tool_calls:
                 if trace.tool_calls("search_jobs") and nudges < config.MAX_FORMAT_NUDGES:
                     nudges += 1
-                    trace.note("Plain-text answer after searching jobs: nudged to submit.")
+                    if trace.tool_calls("search_courses"):
+                        trace.note("Plain-text answer after searching jobs: nudged to submit.")
+                        nudge = prompts.SUBMIT_NUDGE
+                    else:
+                        trace.note("Plain-text answer before searching courses: nudged to search them.")
+                        nudge = prompts.SEARCH_COURSES_NUDGE
                     messages += [{"role": "assistant", "content": response.content},
-                                 {"role": "user", "content": prompts.SUBMIT_NUDGE}]
+                                 {"role": "user", "content": nudge}]
+                    continue
+                not_tried = self._approved_but_not_tried(trace)
+                if not_tried and not enroll_nudged:
+                    enroll_nudged = True
+                    trace.note(f"Approved but enroll_in_course not called: nudged for {', '.join(not_tried)}.")
+                    messages += [{"role": "assistant", "content": response.content},
+                                 {"role": "user", "content": prompts.enroll_nudge(not_tried)}]
                     continue
                 return TurnResult(AssistantReply(type="chat", message=response.content or "…"), trace)
 
@@ -127,6 +144,10 @@ class Agent:
 
         trace.note("Loop guard: too many model calls in one turn.")
         return TurnResult(AssistantReply(type="chat", message=prompts.LOOP_GUARD_MESSAGE), trace, failed=True)
+
+    def _approved_but_not_tried(self, trace: Trace) -> list[str]:
+        tried = {c["args"].get("course_id") for c in trace.tool_calls("enroll_in_course")}
+        return sorted(self.session.approved_course_ids - tried)
 
     def _handle_tool(self, call: llm.ToolCall, trace: Trace) -> dict:
         started = time.time()
@@ -153,7 +174,7 @@ class Agent:
             failure = AssistantReply(type="chat", message=prompts.RECOMMENDATION_FAILED)
             return {"accepted": False}, TurnResult(failure, trace, failed=True)
         return {"accepted": False, "errors": errors, "hint": missing_skills_hint(self.session),
-                "fix": prompts.SUBMIT_REJECTED_FIX}, None
+                "fix": f"{skills_to_add_hint(self.session, call.arguments)} {prompts.SUBMIT_REJECTED_FIX}".strip()}, None
 
     # --- memory ------------------------------------------------------------------------
 

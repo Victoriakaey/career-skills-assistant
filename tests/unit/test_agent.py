@@ -70,7 +70,7 @@ def test_approval_lets_the_model_enroll(make_session, store):
 
 def test_approved_course_the_model_skipped_is_reported_and_expires(make_session, store):
     session = make_session()
-    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"})), text("Done."))
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"})), text("Done."), text("Done."))  # ignores the nudge
     result = Agent(session, chat_fn=model).approve_and_enroll(["C03", "C09"])
     assert result.approved_not_enrolled == {"C09": "The assistant did not try to enroll it."}
     assert session.approved_course_ids == set()   # cannot be used silently later
@@ -112,3 +112,22 @@ def test_approval_expires_when_the_model_call_fails(make_session):
     with pytest.raises(ConnectionError):
         Agent(session, chat_fn=boom).approve_and_enroll(["C03"])
     assert session.approved_course_ids == {"C09"}
+
+
+def test_approved_enrollment_written_as_text_is_nudged_into_a_real_call(make_session, store):
+    """Seen 3/3 with the real model: it typed the tool call into its reply instead of making it."""
+    typed = 'Enrolling you...\n{"name": "enroll_in_course", "arguments": {"course_id": "C03"}}'
+    model = FakeModel(text(typed), calls(("enroll_in_course", {"course_id": "C03"})), text("Done."))
+    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])
+    assert store.enrolled_course_ids("E001") == {"C03"}
+    assert result.approved_not_enrolled == {}
+    assert result.reply.message == "Done."
+
+
+def test_plain_text_before_any_course_search_is_sent_to_the_catalog_first(make_session):
+    """Seen 3/3 with the real model: told to submit without having searched courses, it invented course IDs."""
+    model = FakeModel(calls(("get_my_profile", {}), ("search_jobs", {"query": "data engineer"})), text("Some roles..."),
+                      SEARCHES, calls(("submit_recommendations", GOOD)))
+    result = Agent(make_session(), chat_fn=model).ask("Which roles could I move into?")
+    assert "search_courses" in model.received[2][-1]["content"]
+    assert result.reply.type == "recommendation"

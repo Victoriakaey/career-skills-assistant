@@ -3,7 +3,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, validate_submission
+from assistant.schema import SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, skills_to_add_hint, validate_submission
+from tests.fakes import GOOD
 
 
 def maya_session(make_session, read_profile=True):
@@ -114,3 +115,36 @@ def test_missing_skills_hint_lists_realistic_jobs_only(make_session):
     assert hint.startswith("Hint: skills the employee lacks in the jobs you retrieved:")
     assert "J02: python, airflow, cloud, data-modeling" in hint
     assert "J05" not in hint   # roles that share no skills with the employee are not suggested
+
+
+def test_omitted_source_jobs_are_filled_from_jobs_retrieved_this_turn(make_session):
+    """The model often leaves source_job_ids out; code already knows the answer."""
+    from assistant.tools import get_my_profile, search_courses, search_jobs
+    session = make_session("E001")
+    get_my_profile(session)
+    search_jobs(session, "data engineer")
+    search_courses(session, "python")
+    search_courses(session, "airflow")
+    raw = {**GOOD, "skills": [{"reason": "r", "skill_id": s} for s in ("python", "airflow", "cloud")]}
+    reply, errors = validate_submission(raw, session)
+    assert errors == []
+    assert [s.source_job_ids for s in reply.recommendations.skills][1] == ["J02"]
+    assert "source_job_ids" not in raw["skills"][0]  # the model's own submission is not modified
+
+
+def test_omitted_source_jobs_stay_an_error_when_no_retrieved_job_needs_the_skill(make_session):
+    raw = {**GOOD, "skills": [{"reason": "r", "skill_id": s} for s in ("python", "airflow", "cloud")]}
+    reply, errors = validate_submission(raw, make_session("E001"))  # nothing retrieved
+    assert reply is None
+    assert "skills.0.source_job_ids: Field required" in errors
+
+
+def test_hint_names_the_skills_to_add_from_the_recommended_role(make_session):
+    session = make_session("E002")
+    session.retrieved_ids |= {"J01", "J02"}
+    raw = {"skills": [{"skill_id": "machine-learning"}, {"skill_id": "statistics"}], "roles": [{"job_id": "J01"}]}
+    hint = skills_to_add_hint(session, raw)
+    assert "Add 1 more to 'skills' itself" in hint and hint.endswith("chosen from: mlops.")
+    assert skills_to_add_hint(session, {**raw, "skills": raw["skills"] + [{"skill_id": "mlops"}]}) == ""
+    assert skills_to_add_hint(session, {"skills": "junk", "roles": None}) == ""   # malformed input never crashes
+    assert skills_to_add_hint(session, None) == ""
