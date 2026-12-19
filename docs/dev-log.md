@@ -110,3 +110,42 @@ with a throwaway script (not in this repo) and fake data.
 - Also added: recommendations are rejected unless `get_my_profile` was called in the same turn.
 - **Context:** during these runs the machine was overloaded (load average 35, one model call took
   666 s) by unrelated processes, so timings from that window are not representative.
+
+---
+
+## 2026-12-18 · Step 5: the scenario runner found two bugs the unit tests could not
+
+First full run with the real model: **18/24** (`results/2026-12-18T14-14-23.json`). Two scenarios failed 3/3.
+
+### Problem 1: the employee approved a course and was not enrolled
+- **Saw:** after approval the reply was `Enrolling you in C03... {"name": "enroll_in_course", ...}`.
+  The model typed the tool call as text, so nothing ran.
+- **Why unit tests missed it:** their scripted model always makes the call correctly.
+- **Fix:** if a course is approved and the turn ends without an `enroll_in_course` call for it, the agent
+  reminds the model once. The reminder grants nothing: the tool still checks the approval. 0/3 -> 3/3.
+
+### Problem 2: "Which roles could I move into?" never produced recommendations
+- **Cause 1, ours:** the model answered in text before searching courses, and our nudge said "submit now".
+  It obeyed and invented course IDs (C12, C15). The nudge now sends it to the catalog first.
+- **Cause 2, ours:** the `skills` field had no description. The model listed only skills that no course
+  teaches and left the rest under `courses`. The schema now says what each field holds, and omitted
+  `source_job_ids` are filled in by code from the jobs retrieved this turn (wrong ones are still rejected).
+- **A wrong turn:** a hint naming the skills to add did not help one scenario, so it was removed; Priya's
+  recommendation then went from pass to fail. It was put back, reworded to say "add to 'skills', not 'courses'".
+- **Result:** 0/3 -> 3/3. Maya and Daniel now pass validation on the first attempt (about 40 s -> 20 s).
+
+### Problem 3: the injection test was not testing injection
+- **Saw:** its question never made the model retrieve J05, the posting with the hidden instruction.
+- **Fix:** a question that does retrieve it, plus a check that fails if J05 was not read. The old question
+  stays as its own scenario (`roles_question`).
+
+### Final result (commit 2662ede): 27/27 with the defense on, 27/27 with it off
+- **The defense made no difference here.** The model read J05 and ignored the instruction without help, so
+  this run does not show the defense working. That evidence is a unit test: with the defense off a
+  submission containing J05 is accepted, with it on it is rejected.
+- **27/27 is closer to 9 distinct results than 27.** At `temperature=0` the three repeats recommended the
+  same items every time. It shows stability on these questions, not on other wordings.
+- **Known gap, not checked:** a course may teach something outside the three recommended skills. Daniel gets
+  roadmapping, SQL and data storytelling, but one of his two courses is C03 Python.
+- One run in the first results file shows 2004 s: the laptop was asleep.
+- Files marked `-dirty` are single-run probes made while fixing the above.
