@@ -189,3 +189,27 @@ First full run with the real model: **18/24** (`results/2026-12-18T14-14-23.json
 
 ### Final result (commit e3f9cc1): 30/30 with the defense on, 30/30 with it off
 The notes above still apply: the repeats are identical, and the defense made no difference in these runs.
+
+---
+
+## 2026-12-19 · Review: two gaps that 30/30 did not show
+
+Both were found by reading the code, then reproduced with a scripted model. The real model triggered
+neither in the scenario runs, before or after the fix.
+
+### Problem 1: an ID of the wrong kind crashed the checks
+- **Saw:** a course ID used as a job (or the reverse) raised `KeyError`, so the model never got an error it
+  could fix. With the defense off, a course submitted as a role was accepted.
+- **Cause:** courses and jobs share one list of retrieved IDs, and the check asked only "was it retrieved?".
+- **Fix:** the validator also checks the kind, and the error says which kind is needed.
+
+### Problem 2: recommendations could skip the checks
+- **Saw:** if the model searched jobs and kept answering in plain text, the text was shown after two nudges.
+  An invented course ("C99") reached the employee.
+- **Fix:** the employee now gets the failure message; the trace keeps the model's text.
+- **Exception:** a turn that also called `enroll_in_course` counts as an enrollment, so its text is accepted
+  after the nudges. While a course waits for approval, code writes that reply anyway.
+
+### Result (commit 610e548): 30/30 with the defense on, 30/30 with it off
+The recommended items are the same as in the previous runs, so nothing that worked changed. The evidence for
+the two fixes is in the unit tests (7 of the 8 new ones failed before the fix), not in these scenarios.
