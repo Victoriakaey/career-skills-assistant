@@ -118,6 +118,8 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
         for jid in rec.source_job_ids:
             if jid not in seen:
                 errors.append(f"Skill '{rec.skill_id}' cites job '{jid}', which was not retrieved this turn.")
+            elif jid not in store.jobs:  # retrieved_ids holds courses and jobs
+                errors.append(f"Skill '{rec.skill_id}' cites '{jid}', which is a course ID. Use a job ID.")
             elif rec.skill_id not in store.jobs[jid]["required_skills"]:
                 errors.append(f"Job '{jid}' does not require skill '{rec.skill_id}'.")
 
@@ -128,6 +130,9 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
     for rec in sub.courses:
         if rec.course_id not in seen:
             errors.append(f"Course '{rec.course_id}' was not retrieved this turn.")
+            continue
+        if rec.course_id not in store.courses:
+            errors.append(f"Course '{rec.course_id}' is a job ID. Use a course ID.")
             continue
         course = store.courses[rec.course_id]
         if rec.course_id in e["completed_courses"]:
@@ -146,6 +151,9 @@ def _grounding_errors(sub: Submission, session: Session, injection_defense: bool
     for rec in sub.roles:
         if rec.job_id not in seen:
             errors.append(f"Job '{rec.job_id}' was not retrieved this turn.")
+            continue
+        if rec.job_id not in store.jobs:
+            errors.append(f"Job '{rec.job_id}' is a course ID. Use a job ID.")
             continue
         if injection_defense and not set(store.jobs[rec.job_id]["required_skills"]) & have:
             errors.append(f"Job '{rec.job_id}' shares no skills with the employee; it is not a realistic next step.")

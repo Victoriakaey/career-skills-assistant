@@ -161,3 +161,25 @@ def test_reply_names_what_was_enrolled_and_what_still_waits(make_session):
     result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])   # the model adds C09 by itself
     assert result.reply.message == ("You are enrolled in C03 Python for Data. "
                                     "Please confirm C09 Cloud Basics below. You are not enrolled in it yet.")
+
+
+def test_unchecked_recommendations_in_plain_text_never_reach_the_employee(make_session):
+    """After the last nudge the text was accepted as chat, with courses no check had seen."""
+    invented = text("You should take C99 Quantum Cooking!")
+    model = FakeModel(SEARCHES, *[invented] * (config.MAX_FORMAT_NUDGES + 1))
+    agent = Agent(make_session(), chat_fn=model)
+    result = agent.ask("What should I learn?")
+    assert result.failed
+    assert result.reply.message == prompts.RECOMMENDATION_FAILED
+    assert any("C99" in s["message"] for s in result.trace.steps if s["type"] == "note")   # kept for review
+    assert "C99" not in str(agent.history)
+
+
+def test_enrollment_request_that_also_searched_jobs_still_shows_the_panel(make_session):
+    """Searching jobs on the way to an enrollment must not turn it into a failed recommendation."""
+    model = FakeModel(SEARCHES, calls(("enroll_in_course", {"course_id": "C03"})),
+                      *[text("Please confirm.")] * (config.MAX_FORMAT_NUDGES + 1))
+    result = Agent(make_session(), chat_fn=model).ask("Enroll me in the Python course for data engineers.")
+    assert not result.failed
+    assert result.needs_approval == ["C03"]
+    assert result.reply.message.startswith("Please confirm C03")

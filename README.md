@@ -66,7 +66,8 @@ instructions every time, so the prompt asks and the code decides:
 | Honest status | While a course waits for approval, code writes the reply, so the model cannot claim it is done. |
 | No invented items | Every recommended course and job must have been returned by a tool in the same turn. |
 | Sensible advice | No skill they already have, no completed course, and every course must teach a recommended skill (or be a prerequisite of one that does). |
-| Hidden instruction | A recommended role must share at least one skill with the employee. |
+| Realistic roles | A recommended role must share at least one skill with the employee. This also blocks the posting with the hidden instruction. |
+| No unchecked advice | If the model searched jobs but never submits its recommendations for checking, the employee sees a failure message, not the model's text. |
 | No endless loops | At most 12 model calls per turn. |
 
 **Sources are part of the output.** Each skill lists the job postings that require it, and the trace
@@ -91,7 +92,7 @@ Pydantic checks the shape; plain Python checks the content.
 ## Tests
 
 ```bash
-python -m pytest tests            # 83 fast tests with a scripted model; Ollama not needed
+python -m pytest tests            # 91 fast tests with a scripted model; Ollama not needed
 python -m tests.scenarios         # 10 test questions on the real model, 3 runs each, PASS/FAIL
 python -m tests.scenarios --defense off
 ```
@@ -142,8 +143,13 @@ Other problems, including fixes that did not work, are in [docs/dev-log.md](docs
 - **Can be slow.** Recommendations take about 20-80 seconds on a 16 GB MacBook, longer when the model
   has to correct its first attempt.
 - **It sometimes gives up.** After 4 rejected attempts it says it could not make a good recommendation.
-- **The hidden-instruction check is narrow.** It blocks roles unrelated to the employee. An injected
-  posting that shares a skill with them would pass this check.
+- **The hidden-instruction defense is a role check, not a full injection defense.** It does not detect
+  instructions. It blocks roles unrelated to the employee, so an injected posting that shares a skill
+  with them would pass.
+- **Long conversations are not shortened.** Every message and reply stays in the prompt. The trace warns
+  when the prompt reaches 90% of the context window, but nothing is removed.
+- **One user at a time.** Enrollments are saved by reading and rewriting a JSON file, so two people
+  enrolling at the same moment could overwrite each other.
 - **Reasons are not fact-checked.** Code checks the recommended items, not the sentences explaining them.
 - **Trace files contain profile data** in plain text. Fine for made-up data, not for production.
 - After a failed request, the question has to be typed again.
@@ -154,4 +160,5 @@ Other problems, including fixes that did not work, are in [docs/dev-log.md](docs
 2. Add reworded versions of each question, and injected postings that try harder.
 3. Check the reasons against the employee's profile.
 4. Use the thumbs up/down feedback, which is currently only stored.
-5. Real sign-in, a database, and redacted traces.
+5. Real sign-in, a database with transactions, and redacted traces.
+6. Summarize or drop old messages in long conversations.

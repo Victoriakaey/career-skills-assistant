@@ -187,3 +187,17 @@ def test_third_off_topic_course_must_be_removed_when_there_is_no_replacement(mak
     skills = ("roadmapping", "sql", "data-storytelling")
     assert _validate_courses(make_session("E003"), skills, ("C10", "C01", "C03"), "J03") == [
         "Course 'C03' teaches none of the recommended skills. Remove it."]
+
+
+@pytest.mark.parametrize("defense", [True, False])
+@pytest.mark.parametrize("field, items, error", [
+    ("skills", [{"reason": "x", "skill_id": "python", "source_job_ids": ["C03"]}] + good_submission()["skills"][1:],
+     "Skill 'python' cites 'C03', which is a course ID. Use a job ID."),
+    ("courses", [{"reason": "x", "course_id": "J02"}, *good_submission()["courses"]],
+     "Course 'J02' is a job ID. Use a course ID."),
+    ("roles", [{"reason": "x", "job_id": "C03"}], "Job 'C03' is a course ID. Use a job ID."),
+])
+def test_retrieved_id_of_the_wrong_kind_is_rejected(make_session, field, items, error, defense):
+    """Courses and jobs share one list of retrieved IDs, so 'was retrieved' alone let these through to a KeyError."""
+    _, errors = validate_submission(good_submission(**{field: items}), maya_session(make_session), defense)
+    assert errors == [error]

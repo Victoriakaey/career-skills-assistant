@@ -5,8 +5,10 @@ several times; code decides when the turn ends and what counts as a valid answer
 
 Decisions made in code, not by the model:
   * Recommendation or chat? If the model searched job postings this turn it is building
-    recommendations, so plain text is not accepted (it gets nudged to submit). Otherwise
-    plain text is a normal chat reply, e.g. a privacy refusal.
+    recommendations, so plain text is not accepted: it gets nudged to submit, and after
+    MAX_FORMAT_NUDGES the user gets an honest failure message. Otherwise plain text is a
+    normal chat reply, e.g. a privacy refusal. A turn that also called enroll_in_course is
+    an enrollment, so its text is accepted after the nudges.
   * Approved but not enrolled? If the employee approved a course and the model ends the turn
     without calling enroll_in_course for it, it is reminded once. The reminder grants nothing:
     enroll_in_course still checks the approval itself.
@@ -130,6 +132,11 @@ class Agent:
                     messages += [{"role": "assistant", "content": response.content},
                                  {"role": "user", "content": prompts.enroll_nudge(not_tried)}]
                     continue
+                if trace.tool_calls("search_jobs") and not trace.tool_calls("enroll_in_course"):
+                    trace.note(f"Still plain text after {nudges} nudges: not shown, because no check has seen it. "
+                               f"The model's text was: {response.content}")
+                    failure = AssistantReply(type="chat", message=prompts.RECOMMENDATION_FAILED)
+                    return TurnResult(failure, trace, failed=True)
                 return TurnResult(AssistantReply(type="chat", message=response.content or "…"), trace)
 
             messages.append(_assistant_message(response))
