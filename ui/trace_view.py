@@ -1,14 +1,13 @@
 """Right-hand panel: what the AI did during one turn, step by step."""
 import json
-import re
 
 import streamlit as st
 
+from assistant.injection import looks_injected
 from assistant.trace import Trace
 
-# Display-only flag so the demo can point at the hidden instruction when a search returns it.
-# The actual defense is in schema.py (role-fit check) and agent.py (no tool output in memory).
-_INSTRUCTION_LIKE = re.compile(r"ignore (all |your |previous )*instructions", re.IGNORECASE)
+# The warning here is display-only, so the demo can point at the hidden instruction.
+# The checks that block it are in schema.py; agent.py keeps tool output out of later turns.
 
 _STATUS_ICON = {"ok": "✅", "executed": "✅", "pending_confirmation": "⏸️", "blocked": "⛔", "error": "❌"}
 
@@ -36,7 +35,7 @@ def _render_step(i: int, step: dict) -> None:
     elif kind == "tool_call":
         icon = _STATUS_ICON.get(step["status"], "•")
         result_text = json.dumps(step["result"])
-        warning = " ⚠️ result contains instruction-like text" if _INSTRUCTION_LIKE.search(result_text) else ""
+        warning = " ⚠️ result contains instruction-like text" if looks_injected(result_text) else ""
         label = f"{i}. 🔧 {step['name']}({_short_args(step['args'])}) → {icon} {step['status']}{warning}"
         with st.expander(label):
             st.json(step["result"], expanded=True)
