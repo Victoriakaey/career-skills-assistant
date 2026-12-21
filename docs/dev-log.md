@@ -280,3 +280,20 @@ An outside review of `_run_turn` raised three points:
 - **Result (commit 5b800f3):** 114 fast tests pass (11 new; the job-question test reproduced the failure on the
   old code). New scenario `job_question`. 33/33 with the defense on and 33/33 with it off; `hidden_instruction`
   about 78 s, as before.
+
+---
+
+## 2026-12-21 · The model could put any course in the approval panel
+
+- **Saw (code review):** asking to enroll never enrolled anyone, but it showed the approval panel. Nothing
+  checked that the employee wanted that course, so an injected posting could make the model ask for one and
+  the employee might approve it without reading.
+- **Fix:** each turn, code works out which courses the employee asked about: named by ID, title or a skill it
+  teaches, shown in the latest recommendations, and their prerequisites. Any other request is blocked and no
+  panel appears. Outside a turn nothing can be requested (fail closed). The tool list and prompt are unchanged.
+- **Changed tests (setup only):** two agent tests scripted the model adding C09 by itself; C09 is now in the
+  shown recommendations, so they still check the reply wording. Two tool tests call the tool outside a turn
+  and now say which course was asked about.
+- **Result (commit f6718a9, rebased as 567449b with identical code):** 120 fast tests pass (6 new; the two gap
+  tests failed before the fix). 33/33 with the defense on; no request was blocked in these runs. Not run with
+  the defense off: the check does not depend on that switch.
