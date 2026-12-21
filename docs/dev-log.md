@@ -213,3 +213,19 @@ neither in the scenario runs, before or after the fix.
 ### Result (commit 610e548): 30/30 with the defense on, 30/30 with it off
 The recommended items are the same as in the previous runs, so nothing that worked changed. The evidence for
 the two fixes is in the unit tests (7 of the 8 new ones failed before the fix), not in these scenarios.
+
+---
+
+## 2026-12-21 · A later course could be saved without its prerequisite
+
+- **Saw (scripted model):** Maya approved C03 and C06. The model enrolled C06, which passed because C03 was
+  approved, and then never enrolled C03, even after the reminder. Saved: C06 "after C03", and no C03.
+  The UI warned about C03, but the course she could not start yet stayed saved.
+- **Real model:** it enrolled C03 before C06 in all 12 approval turns of the last two full runs, so this was
+  never seen there.
+- **Cause:** the check trusted the model to enroll the whole approved batch.
+- **Fix:** when a course has an approved prerequisite that is not enrolled yet, code enrolls the prerequisite
+  first, in the same call, at any depth (C03, C04 -> C05 -> C07). The whole chain is checked before anything is
+  saved, so a prerequisite that was not approved still blocks everything. Approval rules are unchanged.
+- **Changed test:** `test_prerequisite_approved_in_same_batch_is_scheduled_first` expected the model to enroll
+  C04 itself afterwards. It now expects C04 saved before C05, and a second request for C04 to be blocked.

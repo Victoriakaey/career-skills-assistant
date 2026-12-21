@@ -194,8 +194,8 @@ class Agent:
         def titles(course_ids: list[str]) -> list[str]:
             return [f"{cid} {self.session.store.courses[cid]['title']}" for cid in course_ids]
 
-        enrolled = [c["args"]["course_id"] for c in result.trace.tool_calls("enroll_in_course")
-                    if c["status"] == EXECUTED]
+        enrolled = [cid for c in result.trace.tool_calls("enroll_in_course") if c["status"] == EXECUTED
+                    for cid in [*c["result"].get("also_enrolled", []), c["args"]["course_id"]]]
         result.trace.note(f"Waiting for approval: code wrote the reply. The model's text was: {result.reply.message}")
         message = prompts.waiting_for_approval(titles(enrolled), titles(result.needs_approval))
         result.reply = result.reply.model_copy(update={"message": message})

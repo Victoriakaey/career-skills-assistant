@@ -86,13 +86,14 @@ Pydantic checks the shape; plain Python checks the content.
 - Sign-in is simulated with a dropdown. A real system would take the identity from single sign-on.
 - "Says yes" means a click: **Enroll in selected** on the card, or **Confirm** in the panel that appears
   after asking in the chat. Typing "yes" does not count.
-- A course can be booked together with its prerequisite; the prerequisite is then scheduled first.
+- A course can be booked together with its prerequisite. Code then enrolls the prerequisite first, even if
+  the model asks for the later course only.
 - Enrollments are written to a local file. **Reset demo data** clears them.
 
 ## Tests
 
 ```bash
-python -m pytest tests            # 91 fast tests with a scripted model; Ollama not needed
+python -m pytest tests            # 95 fast tests with a scripted model; Ollama not needed
 python -m tests.scenarios         # 10 test questions on the real model, 3 runs each, PASS/FAIL
 python -m tests.scenarios --defense off
 ```

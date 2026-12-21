@@ -183,3 +183,19 @@ def test_enrollment_request_that_also_searched_jobs_still_shows_the_panel(make_s
     assert not result.failed
     assert result.needs_approval == ["C03"]
     assert result.reply.message.startswith("Please confirm C03")
+
+
+def test_approved_prerequisite_is_enrolled_even_if_the_model_skips_it(make_session, store):
+    """Reproduced with a scripted model: C06 was saved 'after C03' while C03 was never enrolled."""
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C06"})), text("Done."))
+    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03", "C06"])
+    assert [(e["course_id"], e["start_after"]) for e in store.enrollments()] == [("C03", []), ("C06", ["C03"])]
+    assert result.approved_not_enrolled == {}
+
+
+def test_waiting_reply_names_a_prerequisite_enrolled_along_the_way(make_session):
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C06"}), ("enroll_in_course", {"course_id": "C09"})),
+                      text("All done!"))
+    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03", "C06"])
+    assert result.reply.message == ("You are enrolled in C03 Python for Data, C06 Pipelines with Airflow. "
+                                    "Please confirm C09 Cloud Basics below. You are not enrolled in it yet.")

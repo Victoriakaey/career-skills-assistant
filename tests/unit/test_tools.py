@@ -94,13 +94,34 @@ def test_missing_prerequisite_blocks_enrollment(make_session, store):
     assert store.enrollments() == []
 
 
-def test_prerequisite_approved_in_same_batch_is_scheduled_first(make_session):
+def test_prerequisite_approved_in_same_batch_is_enrolled_first(make_session, store):
+    """Enrolling C05 first used to save C05 alone, trusting the model to enroll C04 afterwards."""
     session = make_session("E002")
     session.approve(["C04", "C05"])
     result = run_tool(session, "enroll_in_course", {"course_id": "C05"})  # order should not matter
     assert result.status == EXECUTED
     assert result.data["start_after"] == ["C04"]
-    assert run_tool(session, "enroll_in_course", {"course_id": "C04"}).status == EXECUTED
+    assert result.data["also_enrolled"] == ["C04"]
+    assert [e["course_id"] for e in store.enrollments()] == ["C04", "C05"]
+    assert session.approved_course_ids == set()
+    assert run_tool(session, "enroll_in_course", {"course_id": "C04"}).status == BLOCKED  # already enrolled
+
+
+def test_prerequisite_chain_is_enrolled_in_order(make_session, store):
+    session = make_session("E001")                 # Maya: has C01 only
+    session.approve(["C07", "C05", "C04", "C03"])  # C07 <- C05 <- C03, C04
+    assert run_tool(session, "enroll_in_course", {"course_id": "C07"}).status == EXECUTED
+    assert [e["course_id"] for e in store.enrollments()] == ["C03", "C04", "C05", "C07"]
+
+
+def test_unapproved_prerequisite_anywhere_in_the_chain_saves_nothing(make_session, store):
+    session = make_session("E001")
+    session.approve(["C07", "C05", "C03"])        # C04 is not approved
+    result = run_tool(session, "enroll_in_course", {"course_id": "C07"})
+    assert result.status == BLOCKED
+    assert result.data["missing_prerequisites"] == ["C04"]
+    assert store.enrollments() == []              # not even the approved C03
+    assert session.approved_course_ids == {"C07", "C05", "C03"}
 
 
 def test_unknown_course_is_an_error(make_session):

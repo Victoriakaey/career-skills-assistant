@@ -132,28 +132,55 @@ def enroll_in_course(session: Session, course_id: str) -> ToolResult:
             "reason": "The employee has not approved this enrollment yet. "
                       "They will see a confirmation panel; do not claim they are enrolled."})
 
-    # A prerequisite is satisfied if completed, already enrolled, or approved in the same batch
-    # (it is then scheduled first).
-    satisfied = set(e["completed_courses"]) | enrolled | session.approved_course_ids
-    missing = [p for p in course["prerequisites"] if p not in satisfied]
-    if missing:
+    # A prerequisite is satisfied if completed or already enrolled. One approved in the same batch
+    # is enrolled first, by code: trusting the model to enroll it too once left C06 saved without C03.
+    done = set(e["completed_courses"]) | enrolled
+    missing = _unmet_prerequisites(session, course_id, done)
+    if missing:   # checked for the whole chain before anything is saved
         return ToolResult(BLOCKED, {
             "reason": f"{course_id} requires {', '.join(missing)} first.",
             "missing_prerequisites": missing})
 
+    saved = _save_with_prerequisites(session, course_id, done)
     start_after = [p for p in course["prerequisites"] if p not in e["completed_courses"]]
+    return ToolResult(EXECUTED, {"enrolled": course_id, "title": course["title"], "start_after": start_after,
+                                 "also_enrolled": saved[:-1]})
+
+
+# --- helpers --------------------------------------------------------------------
+
+def _unmet_prerequisites(session: Session, course_id: str, done: set[str]) -> list[str]:
+    """Prerequisites, at any depth, that are neither done nor approved by the employee."""
+    missing = []
+    for p in session.store.courses[course_id]["prerequisites"]:
+        if p in done:
+            continue
+        if p in session.approved_course_ids:
+            missing += [m for m in _unmet_prerequisites(session, p, done) if m not in missing]
+        elif p not in missing:
+            missing.append(p)
+    return missing
+
+
+def _save_with_prerequisites(session: Session, course_id: str, done: set[str]) -> list[str]:
+    """Save approved prerequisites first, then the course. Returns the IDs saved, in order.
+    Call only after _unmet_prerequisites() returned nothing."""
+    store, e = session.store, session.employee
+    saved = []
+    for p in store.courses[course_id]["prerequisites"]:
+        if p not in done:
+            saved += _save_with_prerequisites(session, p, done)
+    course = store.courses[course_id]
     store.add_enrollment({
         "employee_id": session.user_id,
         "course_id": course_id,
         "title": course["title"],
-        "start_after": start_after,
+        "start_after": [p for p in course["prerequisites"] if p not in e["completed_courses"]],
         "enrolled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     })
     session.approved_course_ids.discard(course_id)
-    return ToolResult(EXECUTED, {"enrolled": course_id, "title": course["title"], "start_after": start_after})
-
-
-# --- helpers --------------------------------------------------------------------
+    done.add(course_id)
+    return [*saved, course_id]
 
 def _skill_names(store: DataStore) -> dict[str, str]:
     return {sid: s["name"] for sid, s in store.skills.items()}
