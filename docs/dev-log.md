@@ -247,3 +247,20 @@ the two fixes is in the unit tests (7 of the 8 new ones failed before the fix), 
 - **Result (commit f670697):** 103 fast tests pass (8 new; the two gap tests reproduced the problem before the
   fix). 30/30 with the defense on and 30/30 with it off. The new checks rejected nothing in these runs: the
   model already ignores J05. The detector is a keyword list, so a reworded instruction gets past it.
+
+---
+
+## 2026-12-21 · Design note: completion should come from task state, not tool names (not built)
+
+An outside review of `_run_turn` raised three points:
+- **A. Tool use is not intent.** Correct; fixed on `intent-routing` (a one-word intent call decides).
+- **B. A call is not a completed step.** Half right. The nudges are coarse: one course search is enough to be
+  told "submit now", and a search with no results still counts. But the real completion check is the
+  validator, and it already reads state (`retrieved_ids`, `profile_read`) and writes specific fixes
+  (`missing_skills_hint`, `_better_course`). The cost of a coarse nudge is a rejected attempt, about 5-10 s,
+  not a wrong recommendation shown to the employee.
+- **C. Every new feature adds an if to the loop.** Right in direction. Target shape: one object per task, with
+  its state, `missing()` and the reminder for each missing item; the loop knows no tool names.
+- **Why not now:** one task and five tools; and each reminder change is new text for the model, which once
+  broke two unrelated scenarios. Worth doing when a second task type arrives, one reminder at a time with a
+  before/after run.

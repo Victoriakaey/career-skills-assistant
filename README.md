@@ -165,3 +165,9 @@ Other problems, including fixes that did not work, are in [docs/dev-log.md](docs
 4. Use the thumbs up/down feedback, which is currently only stored.
 5. Real sign-in, a database with transactions, and redacted traces.
 6. Summarize or drop old messages in long conversations.
+7. Move the nudges out of the agent loop. Today `_run_turn` decides which reminder to send from the tool
+   names it saw ("searched jobs but not courses"). Each task (recommendations, enrollment, later ones such as
+   certifications or mentoring) would instead own its state, a list of what is still missing, and the
+   reminder for each missing item. The loop would only ask the current task what is missing. The checks at
+   submission already work this way (`schema.py`), so this is the other half. Each changed reminder is new
+   text for a 7B model, so each needs a before/after scenario run.
