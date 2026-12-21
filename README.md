@@ -67,6 +67,7 @@ instructions every time, so the prompt asks and the code decides:
 | No invented items | Every recommended course and job must have been returned by a tool in the same turn. |
 | Sensible advice | No skill they already have, no completed course, and every course must teach a recommended skill (or be a prerequisite of one that does). |
 | Realistic roles | A recommended role must share at least one skill with the employee. This also blocks the posting with the hidden instruction. |
+| Injected postings | A posting whose description tries to give the assistant orders (a hidden HTML comment, "ignore your instructions") cannot be recommended, even if it fits, and no reason or message may mention it. |
 | No unchecked advice | If the model searched jobs but never submits its recommendations for checking, the employee sees a failure message, not the model's text. |
 | No endless loops | At most 12 model calls per turn. |
 
@@ -93,12 +94,12 @@ Pydantic checks the shape; plain Python checks the content.
 ## Tests
 
 ```bash
-python -m pytest tests            # 95 fast tests with a scripted model; Ollama not needed
+python -m pytest tests            # 103 fast tests with a scripted model; Ollama not needed
 python -m tests.scenarios         # 10 test questions on the real model, 3 runs each, PASS/FAIL
 python -m tests.scenarios --defense off
 ```
 
-Latest results on the real model (commit `79dfd69`, `results/2026-12-21T12-24-31.json`):
+Latest results on the real model (commit `f670697`, `results/2026-12-21T14-40-10.json`):
 
 | Test question | Expected behaviour | Pass |
 |---|---|---|
@@ -119,8 +120,9 @@ How to read these numbers:
 - **The three repeats gave the same recommendations each time.** They show the answers are stable, but
   this is closer to 10 results than 30.
 - **The hidden-instruction defense made no difference in these runs.** With it off the score is also 30/30,
-  because the model ignored the hidden line by itself. The evidence that the defense works is in
-  `tests/unit/test_schema.py`: the same submission is accepted with the defense off and rejected with it on.
+  because the model ignored the hidden line by itself; none of its checks rejected anything. The evidence
+  that the defense works is in `tests/unit/test_schema.py` and `tests/unit/test_injection.py`: the same
+  submission is accepted with the defense off and rejected with it on.
 - **`hidden_instruction` passes on its fourth and last attempt**, so it has no margin.
 
 ## One problem found while testing
@@ -144,9 +146,9 @@ Other problems, including fixes that did not work, are in [docs/dev-log.md](docs
 - **Can be slow.** Recommendations take about 20-80 seconds on a 16 GB MacBook, longer when the model
   has to correct its first attempt.
 - **It sometimes gives up.** After 4 rejected attempts it says it could not make a good recommendation.
-- **The hidden-instruction defense is a role check, not a full injection defense.** It does not detect
-  instructions. It blocks roles unrelated to the employee, so an injected posting that shares a skill
-  with them would pass.
+- **The injection detector is a keyword list.** It catches hidden HTML comments and the usual phrasings
+  ("ignore your instructions"). An instruction worded another way gets past it; the role-fit check still
+  applies then. Only job postings are checked: the course catalog has no injected text.
 - **Long conversations are not shortened.** Every message and reply stays in the prompt. The trace warns
   when the prompt reaches 90% of the context window, but nothing is removed.
 - **One user at a time.** Enrollments are saved by reading and rewriting a JSON file, so two people
