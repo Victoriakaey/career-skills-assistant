@@ -61,6 +61,7 @@ class Agent:
 
     def ask(self, user_message: str, trace: Trace | None = None) -> TurnResult:
         self.session.start_turn()
+        self.session.requestable_course_ids |= self._courses_asked_about(user_message)
         trace = trace or Trace(self.session_id, self.session.user_id, user_message)
         messages = [{"role": "system", "content": prompts.SYSTEM_PROMPT},
                     *self._recommendations_context(),
@@ -171,6 +172,26 @@ class Agent:
 
         trace.note("Loop guard: too many model calls in one turn.")
         return TurnResult(AssistantReply(type="chat", message=prompts.LOOP_GUARD_MESSAGE), trace, failed=True)
+
+    def _courses_asked_about(self, user_message: str) -> set[str]:
+        """Courses the employee may be approving: named by ID, title or a skill it teaches, or shown in the
+        latest recommendations, plus their prerequisites. Decided by code, so the model cannot add any."""
+        store, msg = self.session.store, user_message.lower()
+
+        def said(phrase: str) -> bool:
+            return re.search(rf"\b{re.escape(phrase.lower())}\b", msg) is not None
+
+        asked = {cid for cid, c in store.courses.items()
+                 if said(cid) or said(c["title"]) or any(said(store.skill_name(s)) for s in c["skills_taught"])}
+        if self.last_recommendations:
+            asked |= {c["course_id"] for c in self.last_recommendations["courses"]}
+        todo = list(asked)
+        while todo:   # prerequisites at any depth
+            for p in store.courses[todo.pop()]["prerequisites"]:
+                if p not in asked:
+                    asked.add(p)
+                    todo.append(p)
+        return asked
 
     def _unknown_ids(self, text: str) -> list[str]:
         store = self.session.store

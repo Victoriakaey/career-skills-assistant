@@ -49,6 +49,7 @@ def test_unknown_tool_is_an_error(make_session):
 
 def test_enroll_without_approval_is_pending_and_writes_nothing(make_session, store):
     session = make_session("E001")
+    session.requestable_course_ids = {"C03"}   # the employee asked about it this turn
     result = run_tool(session, "enroll_in_course", {"course_id": "C03"})
     assert result.status == PENDING
     assert store.enrollments() == []
@@ -67,6 +68,7 @@ def test_enroll_after_approval_executes_and_persists(make_session, store):
 def test_approval_covers_only_the_approved_course(make_session, store):
     session = make_session("E001")
     session.approve(["C03"])
+    session.requestable_course_ids = {"C09"}   # asked about, not approved
     assert run_tool(session, "enroll_in_course", {"course_id": "C09"}).status == PENDING
     assert store.enrollments() == []
 

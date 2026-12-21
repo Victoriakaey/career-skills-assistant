@@ -158,7 +158,9 @@ def test_reply_cannot_claim_an_enrollment_that_is_waiting_for_approval(make_sess
 def test_reply_names_what_was_enrolled_and_what_still_waits(make_session):
     model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"}), ("enroll_in_course", {"course_id": "C09"})),
                       text("All done!"))
-    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])   # the model adds C09 by itself
+    agent = Agent(make_session(), chat_fn=model)
+    agent.last_recommendations = {**GOOD, "courses": [{"reason": "r", "course_id": "C09"}]}   # shown: may be asked for
+    result = agent.approve_and_enroll(["C03"])
     assert result.reply.message == ("You are enrolled in C03 Python for Data. "
                                     "Please confirm C09 Cloud Basics below. You are not enrolled in it yet.")
 
@@ -196,6 +198,8 @@ def test_approved_prerequisite_is_enrolled_even_if_the_model_skips_it(make_sessi
 def test_waiting_reply_names_a_prerequisite_enrolled_along_the_way(make_session):
     model = FakeModel(calls(("enroll_in_course", {"course_id": "C06"}), ("enroll_in_course", {"course_id": "C09"})),
                       text("All done!"))
-    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03", "C06"])
+    agent = Agent(make_session(), chat_fn=model)
+    agent.last_recommendations = {**GOOD, "courses": [{"reason": "r", "course_id": "C09"}]}   # shown: may be asked for
+    result = agent.approve_and_enroll(["C03", "C06"])
     assert result.reply.message == ("You are enrolled in C03 Python for Data, C06 Pipelines with Airflow. "
                                     "Please confirm C09 Cloud Basics below. You are not enrolled in it yet.")

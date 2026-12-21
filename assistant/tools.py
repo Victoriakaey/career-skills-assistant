@@ -4,7 +4,8 @@ Safety properties live here, in code, not in the prompt:
   * Privacy   - get_my_profile() takes no employee ID. It can only return the
                 signed-in employee, whose ID the model never sees or controls.
   * Consent   - enroll_in_course() executes only course IDs the employee approved
-                in the UI. Anything else comes back as 'pending_confirmation'.
+                in the UI. A course the employee asked about comes back as
+                'pending_confirmation' (the approval panel); any other course is blocked.
   * Grounding - every ID a search returns is remembered, and so is reading the profile,
                 so the validator can reject recommendations that cite items the model
                 never retrieved or that were made without looking at the employee.
@@ -36,6 +37,7 @@ class Session:
     requested_course_ids: set[str] = field(default_factory=set)  # model asked, user not yet approved
     retrieved_ids: set[str] = field(default_factory=set)         # course/job IDs seen this turn
     profile_read: bool = False                                    # get_my_profile called this turn
+    requestable_course_ids: set[str] = field(default_factory=set) # courses the user asked about, set per turn
 
     @property
     def employee(self) -> dict:
@@ -44,6 +46,7 @@ class Session:
     def start_turn(self) -> None:
         self.retrieved_ids.clear()
         self.requested_course_ids.clear()
+        self.requestable_course_ids.clear()   # fail closed until the agent says what the user asked for
         self.profile_read = False
 
     def approve(self, course_ids: list[str]) -> None:
@@ -127,6 +130,10 @@ def enroll_in_course(session: Session, course_id: str) -> ToolResult:
         return ToolResult(BLOCKED, {"reason": f"Already enrolled in {course_id}."})
 
     if course_id not in session.approved_course_ids:
+        if course_id not in session.requestable_course_ids:   # e.g. an injected posting asked for it
+            return ToolResult(BLOCKED, {"reason": (
+                f"The employee has not asked about {course_id}. Only request courses they named, "
+                "or courses from the recommendations shown to them.")})
         session.requested_course_ids.add(course_id)
         return ToolResult(PENDING, {
             "reason": "The employee has not approved this enrollment yet. "
