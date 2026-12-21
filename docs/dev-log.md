@@ -264,3 +264,19 @@ An outside review of `_run_turn` raised three points:
 - **Why not now:** one task and five tools; and each reminder change is new text for the model, which once
   broke two unrelated scenarios. Worth doing when a second task type arrives, one reminder at a time with a
   before/after run.
+
+---
+
+## 2026-12-21 · A plain job question got the failure message
+
+- **Saw (scripted model):** "Are there any data engineer openings right now?" made the model search jobs and
+  answer in text. Searching jobs meant "recommendation turn", so it was nudged twice and the employee got
+  "Sorry, I couldn't put together recommendations". The 10 scenarios never asked such a question.
+- **Fix:** a separate one-word intent call at the start of each turn (`assistant/intent.py`). OTHER skips the
+  recommendation path; RECOMMEND or an unclear answer keeps the old rule. On the new path, a reply that names a
+  course or job ID that does not exist is replaced by a failure message.
+- **Intent call alone, real model, 14 messages x 3:** 13 right every time, about 0.3 s. "Please enroll me in
+  C03" got `ENROLL`: unclear, so the old rule applies, which is correct for enrollment. Prompt not tuned for it.
+- **Result (commit 5b800f3):** 114 fast tests pass (11 new; the job-question test reproduced the failure on the
+  old code). New scenario `job_question`. 33/33 with the defense on and 33/33 with it off; `hidden_instruction`
+  about 78 s, as before.

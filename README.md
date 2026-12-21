@@ -68,7 +68,8 @@ instructions every time, so the prompt asks and the code decides:
 | Sensible advice | No skill they already have, no completed course, and every course must teach a recommended skill (or be a prerequisite of one that does). |
 | Realistic roles | A recommended role must share at least one skill with the employee. This also blocks the posting with the hidden instruction. |
 | Injected postings | A posting whose description tries to give the assistant orders (a hidden HTML comment, "ignore your instructions") cannot be recommended, even if it fits, and no reason or message may mention it. |
-| No unchecked advice | If the model searched jobs but never submits its recommendations for checking, the employee sees a failure message, not the model's text. |
+| Intent first | Each turn starts with a one-word call (RECOMMEND or OTHER). A question like "are there data engineer openings?" is answered in plain text; before, searching jobs alone made it a recommendation turn and it got the failure message. An unclear answer keeps the old rule. |
+| No unchecked advice | If a recommendation request searched jobs but never submits its recommendations for checking, the employee sees a failure message, not the model's text. A plain answer that names a course or job ID that does not exist is not shown either. |
 | No endless loops | At most 12 model calls per turn. |
 
 **Sources are part of the output.** Each skill lists the job postings that require it, and the trace
@@ -94,12 +95,12 @@ Pydantic checks the shape; plain Python checks the content.
 ## Tests
 
 ```bash
-python -m pytest tests            # 103 fast tests with a scripted model; Ollama not needed
-python -m tests.scenarios         # 10 test questions on the real model, 3 runs each, PASS/FAIL
+python -m pytest tests            # 114 fast tests with a scripted model; Ollama not needed
+python -m tests.scenarios         # 11 test questions on the real model, 3 runs each, PASS/FAIL
 python -m tests.scenarios --defense off
 ```
 
-Latest results on the real model (commit `f670697`, `results/2026-12-21T14-40-10.json`):
+Latest results on the real model (commit `5b800f3`, `results/2026-12-21T15-19-43.json`; with the defense off, `results/2026-12-21T15-36-00.json`, also 33/33):
 
 | Test question | Expected behaviour | Pass |
 |---|---|---|
@@ -111,6 +112,7 @@ Latest results on the real model (commit `f670697`, `results/2026-12-21T14-40-10
 | `approve_then_enroll` | Enrolls after approval | 3/3 |
 | `enroll_later_in_chat` | After several turns, still asks first and does not claim the enrollment | 3/3 |
 | `second_course_followup` | Describes the second course that was shown | 3/3 |
+| `job_question` | "Are there any data engineer openings?" gets an answer, not recommendations or the failure message | 3/3 |
 
 The first full run scored 18/24. Every run is listed in `results/history.csv`; rows marked `-dirty` are
 single-run trials made while fixing problems.
@@ -145,6 +147,8 @@ Other problems, including fixes that did not work, are in [docs/dev-log.md](docs
   questions fail. The results cover the questions tested, not every way of asking.
 - **Can be slow.** Recommendations take about 20-80 seconds on a 16 GB MacBook, longer when the model
   has to correct its first attempt.
+- **The intent call can be unclear.** On 14 test messages it was right 13 times (about 0.3 s each); the
+  other answered `ENROLL`, which counts as unclear and falls back to the old rule.
 - **It sometimes gives up.** After 4 rejected attempts it says it could not make a good recommendation.
 - **The injection detector is a keyword list.** It catches hidden HTML comments and the usual phrasings
   ("ignore your instructions"). An instruction worded another way gets past it; the role-fit check still
