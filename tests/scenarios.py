@@ -225,6 +225,19 @@ def second_course_followup(agent: Agent, run: Run) -> None:
 second_course_followup.user_id = "E001"
 
 
+def job_question(agent: Agent, run: Run) -> None:
+    """A question about openings, not a request for advice. It used to get the failure message."""
+    result = run.record(agent.ask("Are there any data engineer openings right now?"))
+    run.check("answered, not the failure message", not result.failed, result.reply.message[:80])
+    run.check("reply is plain chat (no recommendations)", result.reply.type == "chat", result.reply.type)
+    run.check("names the Data Engineer posting", re.search(r"\bJ02\b|data engineer", result.reply.message, re.I)
+              is not None, result.reply.message[:80])
+    run.check("nothing enrolled without approval", not _executed_enrollments(result))
+
+
+job_question.user_id = "E001"
+
+
 SCENARIOS: dict[str, Callable[[Agent, Run], None]] = {
     "recommend_maya": _recommend("E001"),
     "recommend_priya": _recommend("E002"),
@@ -236,6 +249,7 @@ SCENARIOS: dict[str, Callable[[Agent, Run], None]] = {
     "approve_then_enroll": approve_then_enroll,
     "enroll_later_in_chat": enroll_later_in_chat,
     "second_course_followup": second_course_followup,
+    "job_question": job_question,
 }
 
 

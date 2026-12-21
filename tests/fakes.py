@@ -1,17 +1,21 @@
 """A scripted fake model and canned responses, shared by agent and UI tests."""
 import json
 
+from assistant import prompts
 from assistant.llm import LLMResponse, ToolCall
 
 
 class FakeModel:
     """Replays scripted responses and records every message list it was sent."""
 
-    def __init__(self, *responses: LLMResponse):
+    def __init__(self, *responses: LLMResponse, intent: str = ""):
         self.responses = list(responses)
         self.received: list[list[dict]] = []
+        self.intent = intent   # the one-word intent answer; "" = unclear, so the agent keeps the old rule
 
     def __call__(self, messages, tools):
+        if messages and messages[0]["content"] == prompts.INTENT_PROMPT:   # not part of the script
+            return text(self.intent)
         self.received.append(json.loads(json.dumps(messages)))
         return self.responses.pop(0) if self.responses else self.responses_exhausted()
 

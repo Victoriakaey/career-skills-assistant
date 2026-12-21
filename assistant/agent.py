@@ -27,7 +27,9 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Callable
 
-from assistant import config, llm, prompts
+import re
+
+from assistant import config, intent, llm, prompts
 from assistant.schema import (SUBMIT_TOOL_SPEC, AssistantReply, missing_skills_hint, skills_to_add_hint,
                               validate_submission)
 from assistant.tools import ERROR, EXECUTED, TOOL_SPECS, Session, run_tool
@@ -65,7 +67,7 @@ class Agent:
                     *self.history,
                     {"role": "user", "content": user_message}]
 
-        result = self._run_turn(messages, trace)
+        result = self._run_turn(messages, trace, self._classify(user_message, trace))
 
         result.needs_approval = sorted(self.session.requested_course_ids)
         if result.needs_approval and not result.failed:
@@ -101,7 +103,13 @@ class Agent:
 
     # --- the loop ----------------------------------------------------------------------
 
-    def _run_turn(self, messages: list[dict], trace: Trace) -> TurnResult:
+    def _classify(self, user_message: str, trace: Trace) -> str | None:
+        found, response = intent.classify(self.chat_fn, user_message)
+        trace.llm_call(response.seconds, response.tokens_in, response.tokens_out, response.finish_reason)
+        trace.note(f"Intent: {found or 'unclear, using the old rule'} (model said {response.content[:40]!r}).")
+        return found
+
+    def _run_turn(self, messages: list[dict], trace: Trace, turn_intent: str | None = None) -> TurnResult:
         tools = [*TOOL_SPECS, SUBMIT_TOOL_SPEC]
         submit_attempts = nudges = 0
         enroll_nudged = False
@@ -114,7 +122,10 @@ class Agent:
                            "context window: the start of the prompt may be truncated.")
 
             if not response.tool_calls:
-                if trace.tool_calls("search_jobs") and nudges < config.MAX_FORMAT_NUDGES:
+                # Searching jobs used to mean "recommendation turn". A plain question about jobs searches
+                # them too, so a clear OTHER intent opts out. Unclear intent keeps the old rule.
+                recommending = bool(trace.tool_calls("search_jobs")) and turn_intent != intent.OTHER
+                if recommending and nudges < config.MAX_FORMAT_NUDGES:
                     nudges += 1
                     if trace.tool_calls("search_courses"):
                         trace.note("Plain-text answer after searching jobs: nudged to submit.")
@@ -132,7 +143,14 @@ class Agent:
                     messages += [{"role": "assistant", "content": response.content},
                                  {"role": "user", "content": prompts.enroll_nudge(not_tried)}]
                     continue
-                if trace.tool_calls("search_jobs") and not trace.tool_calls("enroll_in_course"):
+                if trace.tool_calls("search_jobs") and turn_intent == intent.OTHER:
+                    invented = self._unknown_ids(response.content)
+                    if invented:   # the answer skips the recommendation checks, so it gets this one
+                        trace.note(f"Plain-text answer names IDs that do not exist: {', '.join(invented)}. "
+                                   f"Not shown. The model's text was: {response.content}")
+                        return TurnResult(AssistantReply(type="chat", message=prompts.ANSWER_FAILED), trace,
+                                          failed=True)
+                if recommending and not trace.tool_calls("enroll_in_course"):
                     trace.note(f"Still plain text after {nudges} nudges: not shown, because no check has seen it. "
                                f"The model's text was: {response.content}")
                     failure = AssistantReply(type="chat", message=prompts.RECOMMENDATION_FAILED)
@@ -153,6 +171,11 @@ class Agent:
 
         trace.note("Loop guard: too many model calls in one turn.")
         return TurnResult(AssistantReply(type="chat", message=prompts.LOOP_GUARD_MESSAGE), trace, failed=True)
+
+    def _unknown_ids(self, text: str) -> list[str]:
+        store = self.session.store
+        return sorted({i for i in re.findall(r"\b[CJ]\d{2,}\b", text or "")
+                       if i not in store.courses and i not in store.jobs})
 
     def _approved_but_not_tried(self, trace: Trace) -> list[str]:
         tried = {c["args"].get("course_id") for c in trace.tool_calls("enroll_in_course")}

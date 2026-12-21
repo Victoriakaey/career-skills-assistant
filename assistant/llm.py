@@ -38,7 +38,7 @@ def chat(messages: list[dict], tools: list[dict]) -> LLMResponse:
     response = _client.chat.completions.create(
         model=config.LLM_MODEL,
         messages=messages,
-        tools=tools,
+        **({"tools": tools} if tools else {}),   # some servers reject an empty tool list
         temperature=config.LLM_TEMPERATURE,
     )
     choice = response.choices[0]

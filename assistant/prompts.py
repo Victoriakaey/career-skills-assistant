@@ -52,6 +52,9 @@ SUBMIT_REJECTED_FIX = (
     "then call submit_recommendations again."
 )
 
+# Shown when a plain answer about jobs names a course or job ID that does not exist.
+ANSWER_FAILED = "Sorry, I couldn't answer that reliably this time. Please ask again."
+
 # Shown to the user when validation keeps failing. Honest instead of pretending.
 RECOMMENDATION_FAILED = (
     "Sorry, I couldn't put together recommendations I can stand behind this time. "
@@ -98,3 +101,14 @@ def enroll_nudge(course_ids: list[str]) -> str:
 def approval_message(course_titles: list[str]) -> str:
     """The user message sent on the employee's behalf when they submit the enrollment panel."""
     return "I confirm: please enroll me in " + ", ".join(course_titles) + "."
+
+# A separate, one-word call at the start of each turn. Deciding "is this a recommendation
+# request?" from which tools the model happened to call sent plain job questions
+# ("are there data engineer openings?") down the recommendation path, where they failed.
+INTENT_PROMPT = """\
+Classify the employee's message. Answer with exactly one word.
+RECOMMEND - they ask what to learn, develop or do next, which skills, courses or roles to pursue, \
+or for a career plan or recommendations.
+OTHER - anything else: whether a job or course exists, details of one job or course, enrolling, \
+a follow-up about earlier recommendations, a question about another person, thanks or greetings.
+"""
