@@ -98,7 +98,7 @@ python -m tests.scenarios         # 10 test questions on the real model, 3 runs 
 python -m tests.scenarios --defense off
 ```
 
-Latest results on the real model (commit `610e548`, `results/2026-12-19T17-32-29.json`):
+Latest results on the real model (commit `79dfd69`, `results/2026-12-21T12-24-31.json`):
 
 | Test question | Expected behaviour | Pass |
 |---|---|---|

@@ -229,3 +229,6 @@ the two fixes is in the unit tests (7 of the 8 new ones failed before the fix), 
   saved, so a prerequisite that was not approved still blocks everything. Approval rules are unchanged.
 - **Changed test:** `test_prerequisite_approved_in_same_batch_is_scheduled_first` expected the model to enroll
   C04 itself afterwards. It now expects C04 saved before C05, and a second request for C04 to be blocked.
+- **Result (commit 79dfd69):** 95 fast tests pass; 30/30 with the defense on and 30/30 with it off. The
+  recommended items and tool calls are the same as in the previous runs. The fix is proven by the unit tests:
+  the real model already enrolls prerequisites first.
