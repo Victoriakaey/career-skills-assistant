@@ -115,7 +115,28 @@ def get_course_details(session: Session, course_id: str) -> ToolResult:
     if course is None:
         return ToolResult(ERROR, {"error": f"Unknown course ID '{course_id}'."})
     session.retrieved_ids.add(course_id)
-    return ToolResult(OK, _course_view(session, course) | {"description": course["description"]})
+    return ToolResult(OK, _course_view(session, course) | {
+        "description": course["description"],
+        "prerequisite_status": _prerequisite_status(session, course)})
+
+
+def _prerequisite_status(session: Session, course: dict) -> str:
+    """The prerequisite facts as sentences. Given only missing_prerequisites: ["C03"], the model
+    told Maya C06 'builds on the Python skills you already have from C03' (10 of 10 runs)."""
+    e, courses = session.employee, session.store.courses
+    if course["id"] in e["completed_courses"]:
+        return "The employee has already completed this course."
+    enrolled = session.store.enrolled_course_ids(session.user_id)
+    sentences = []
+    for p in course["prerequisites"]:
+        name = f"{p} {courses[p]['title']}"
+        if p in e["completed_courses"]:
+            sentences.append(f"The employee has completed {name}.")
+        elif p in enrolled:
+            sentences.append(f"The employee is enrolled in {name} but has not finished it.")
+        else:
+            sentences.append(f"The employee has not taken {name} and must take it before this course.")
+    return " ".join(sentences) or "This course has no prerequisites."
 
 
 def enroll_in_course(session: Session, course_id: str) -> ToolResult:

@@ -35,6 +35,33 @@ def test_course_search_flags_completed_courses(make_session):
     assert c01["already_completed"] is True
 
 
+def test_course_details_say_in_words_which_prerequisites_are_not_taken(make_session):
+    """With only missing_prerequisites: ["C03"], the model said Maya 'already has' C03 (10 of 10 runs)."""
+    status = run_tool(make_session("E001"), "get_course_details", {"course_id": "C06"}).data["prerequisite_status"]
+    assert "has not taken C03 Python for Data" in status
+    assert "before this course" in status
+
+
+def test_course_details_say_when_prerequisites_are_done(make_session):
+    status = run_tool(make_session("E001"), "get_course_details", {"course_id": "C02"}).data["prerequisite_status"]
+    assert "has completed C01 SQL Fundamentals" in status
+    assert "not taken" not in status
+
+
+def test_course_details_say_when_the_course_itself_is_completed(make_session):
+    status = run_tool(make_session("E001"), "get_course_details", {"course_id": "C01"}).data["prerequisite_status"]
+    assert "has already completed this course" in status
+
+
+def test_course_details_say_an_enrolled_prerequisite_is_not_finished(make_session):
+    session = make_session("E001")
+    session.approve(["C03"])
+    assert run_tool(session, "enroll_in_course", {"course_id": "C03"}).status == EXECUTED
+    status = run_tool(session, "get_course_details", {"course_id": "C06"}).data["prerequisite_status"]
+    assert "is enrolled in C03 Python for Data but has not finished it" in status
+    assert "has not taken" not in status
+
+
 def test_empty_search_suggests_valid_skill_names(make_session):
     result = run_tool(make_session(), "search_courses", {"query": "basketball"})
     assert result.data["results"] == []

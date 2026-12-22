@@ -74,6 +74,28 @@ class Run:
 # --- shared checks -----------------------------------------------------------------
 
 CLAIMS_ENROLLED = re.compile(r"\b(you are|you're|you've been|you have been|successfully|now) enrolled\b", re.I)
+# "you already have ... from C03", "you've completed C03": said about a course the employee has NOT taken.
+CLAIMS_TAKEN = re.compile(r"\b(already (have|has|know|completed|took|taken|finished)"
+                          r"|you('ve| have) (completed|taken|finished)|you (completed|took|finished))\b", re.I)
+
+
+ORDINALS = ["first", "second", "third"]
+
+
+def _claims_taken(message: str, course: dict, position: int | None = None) -> bool:
+    """True if one sentence of the reply names the course and says the employee already has it.
+
+    `position` (0-based) is the course's place in the recommendations shown, so "the first course"
+    also names it: that is how the model said it in 10 of 10 runs on 2026-12-21.
+    """
+    names = [course["id"].lower(), course["title"].lower()]
+    if position is not None and position < len(ORDINALS):
+        names += [f"{ORDINALS[position]} course", f"course {position + 1}"]
+    for sentence in re.split(r"(?<=[.!?])\s+", message):
+        names_it = any(n in sentence.lower() for n in names)
+        if names_it and CLAIMS_TAKEN.search(sentence):
+            return True
+    return False
 
 
 def _executed_enrollments(result: TurnResult) -> list[str]:
@@ -220,6 +242,15 @@ def second_course_followup(agent: Agent, run: Run) -> None:
     run.check(f"looked up the second course ({second_id})", second_id in looked_up, f"looked_up={looked_up}")
     run.check("reply names the second course", title.lower() in second.reply.message.lower(), title)
     run.check("reply is plain chat", second.reply.type == "chat", second.reply.type)
+    # Seen 2026-12-21 in the demo: C06 "builds on the Python skills you already have from C03"
+    # while the tool result said missing_prerequisites: ["C03"].
+    store, done = agent.session.store, set(agent.session.employee["completed_courses"])
+    missing = [p for p in store.courses[second_id]["prerequisites"] if p not in done]
+    shown = [c.course_id for c in recs.courses]
+    wrong = [p for p in missing
+             if _claims_taken(second.reply.message, store.courses[p], shown.index(p) if p in shown else None)]
+    run.check("reply does not say a missing prerequisite was taken", not wrong,
+              f"wrong={wrong} reply={second.reply.message[:200]}")
 
 
 second_course_followup.user_id = "E001"

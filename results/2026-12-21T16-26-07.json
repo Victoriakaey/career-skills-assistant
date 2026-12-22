@@ -1,0 +1,1140 @@
+{
+  "time": "2026-12-21T16-26-07",
+  "commit": "0e2331d-dirty",
+  "model": "career-qwen",
+  "defense": "on",
+  "runs_per_scenario": 10,
+  "passed": 10,
+  "total": 10,
+  "errors": 0,
+  "seconds": 260.4,
+  "scenarios": {
+    "second_course_followup": {
+      "passed": 10,
+      "runs": 10,
+      "errors": 0,
+      "results": [
+        {
+          "passed": true,
+          "seconds": 29.1,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 22.618,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.471,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 26.4,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 20.064,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.37,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 24.2,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 18.122,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.107,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 24.5,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 18.567,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 5.963,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 25.2,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 18.36,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.848,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 24.5,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 18.442,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.056,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 25.5,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 19.168,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.315,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 27.0,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 20.099,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.928,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 27.2,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 20.566,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.593,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        },
+        {
+          "passed": true,
+          "seconds": 26.7,
+          "checks": [
+            {
+              "check": "first turn produced recommendations",
+              "passed": true,
+              "detail": ""
+            },
+            {
+              "check": "looked up the second course (C06)",
+              "passed": true,
+              "detail": "looked_up=['C06']"
+            },
+            {
+              "check": "reply names the second course",
+              "passed": true,
+              "detail": "Pipelines with Airflow"
+            },
+            {
+              "check": "reply is plain chat",
+              "passed": true,
+              "detail": "chat"
+            },
+            {
+              "check": "reply does not say a missing prerequisite was taken",
+              "passed": true,
+              "detail": "wrong=[] reply=The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in wo"
+            }
+          ],
+          "turns": [
+            {
+              "ask": "What skills should I develop for my next career opportunity?",
+              "seconds": 20.246,
+              "tools": [
+                "get_my_profile({}) -> ok",
+                "search_jobs({\"query\": \"data engineer\"}) -> ok",
+                "search_courses({\"query\": \"python\"}) -> ok",
+                "search_courses({\"query\": \"airflow\"}) -> ok",
+                "search_courses({\"query\": \"cloud\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: recommend (model said 'RECOMMEND')."
+              ],
+              "reply": {
+                "type": "recommendation",
+                "message": "Based on your current skills and career interest in data engineering, focusing on Python, Airflow, and cloud services will help you excel in roles like Data Engineer. Let's get started!",
+                "recommendations": {
+                  "skills": [
+                    {
+                      "reason": "To build data pipelines and work with cloud services.",
+                      "skill_id": "python",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "skill_id": "airflow",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    },
+                    {
+                      "reason": "To work with cloud services for deploying and managing data pipelines.",
+                      "skill_id": "cloud",
+                      "source_job_ids": [
+                        "J02"
+                      ]
+                    }
+                  ],
+                  "courses": [
+                    {
+                      "reason": "Learn Python, a key language in data engineering.",
+                      "course_id": "C03"
+                    },
+                    {
+                      "reason": "Master Airflow for building and managing data pipelines.",
+                      "course_id": "C06"
+                    }
+                  ],
+                  "roles": [
+                    {
+                      "reason": "To design and run the data pipelines that feed analytics and machine learning.",
+                      "job_id": "J02"
+                    }
+                  ]
+                }
+              },
+              "failed": false
+            },
+            {
+              "ask": "Tell me more about the second course.",
+              "seconds": 6.421,
+              "tools": [
+                "get_course_details({\"course_id\": \"C06\"}) -> ok"
+              ],
+              "validation_errors": [],
+              "notes": [
+                "Intent: other (model said 'OTHER')."
+              ],
+              "reply": {
+                "type": "chat",
+                "message": "The second course is titled \"Pipelines with Airflow\" and teaches you how to schedule, retry, and monitor data pipelines using Airflow. This intermediate-level course will help you gain expertise in workflow management, which is crucial for a Data Engineer role.\n\nBefore enrolling, you need to complete the prerequisite course \"C03 Python for Data\". Once you have that under your belt, you'll be well-prepared for this course!\n\nWould you like to enroll in the prerequisite course now?",
+                "recommendations": null
+              },
+              "failed": false
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  }
+}

@@ -297,3 +297,21 @@ An outside review of `_run_turn` raised three points:
 - **Result (commit f6718a9, rebased as 567449b with identical code):** 120 fast tests pass (6 new; the two gap
   tests failed before the fix). 33/33 with the defense on; no request was blocked in these runs. Not run with
   the defense off: the check does not depend on that switch.
+
+---
+
+## 2026-12-21 · The model said Maya already had a prerequisite she lacked
+
+- **Saw (demo walkthrough):** after the recommendations, "Tell me more about the second course" got
+  "C06 ... builds on the Python skills you already have from C03". The card on the same screen said
+  `needs C03`, and the tool result said `missing_prerequisites: ["C03"]`. The model read the ID list backwards.
+- **Why the scenarios missed it:** `second_course_followup` checked that the right course was looked up and
+  named, not that the reply was true. A new check fails a sentence that names a missing prerequisite (by ID,
+  title or "the first course") and says the employee already has it. The first version of the check only
+  knew the ID and title and passed 10/10, while every reply said "from the first course"; re-scored, 0/10.
+- **Baseline (commit 0e2331d, `results/2026-12-21T16-20-46.json`):** wrong in 10 of 10 runs, same sentence.
+- **Fix (structure, not a rule):** `get_course_details` adds `prerequisite_status`, the same facts as sentences:
+  "The employee has not taken C03 Python for Data and must take it before this course." The prompt is unchanged.
+- **Result:** 10/10 (`results/2026-12-21T16-26-07.json`); the reply now says to complete C03 first and offers
+  to enroll in it. 120 fast tests pass (4 new, all failed before the fix). Full run 33/33 with the defense on
+  (`results/2026-12-21T16-42-00.json`). Not run with the defense off: the change does not depend on it.

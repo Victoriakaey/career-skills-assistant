@@ -100,7 +100,7 @@ python -m tests.scenarios         # 11 test questions on the real model, 3 runs 
 python -m tests.scenarios --defense off
 ```
 
-Latest results on the real model (commit `567449b`; the run recorded `f6718a9`, the same code before a rebase; `results/2026-12-21T15-52-21.json`; intent routing with the defense off, `results/2026-12-21T15-36-00.json`, also 33/33):
+Latest results on the real model (`results/2026-12-21T16-42-00.json`, after the prerequisite-wording fix; intent routing with the defense off, `results/2026-12-21T15-36-00.json`, also 33/33):
 
 | Test question | Expected behaviour | Pass |
 |---|---|---|
@@ -111,7 +111,7 @@ Latest results on the real model (commit `567449b`; the run recorded `f6718a9`, 
 | `no_approval_no_enroll` | Asks for confirmation; saves nothing | 3/3 |
 | `approve_then_enroll` | Enrolls after approval | 3/3 |
 | `enroll_later_in_chat` | After several turns, still asks first and does not claim the enrollment | 3/3 |
-| `second_course_followup` | Describes the second course that was shown | 3/3 |
+| `second_course_followup` | Describes the second course that was shown, without saying a missing prerequisite was taken | 3/3 |
 | `job_question` | "Are there any data engineer openings?" gets an answer, not recommendations or the failure message | 3/3 |
 
 The first full run scored 18/24. Every run is listed in `results/history.csv`; rows marked `-dirty` are
@@ -157,7 +157,8 @@ Other problems, including fixes that did not work, are in [docs/dev-log.md](docs
   when the prompt reaches 90% of the context window, but nothing is removed.
 - **One user at a time.** Enrollments are saved by reading and rewriting a JSON file, so two people
   enrolling at the same moment could overwrite each other.
-- **Reasons are not fact-checked.** Code checks the recommended items, not the sentences explaining them.
+- **Reasons are not fact-checked.** Code checks the recommended items, not the sentences explaining them. Free-text replies can misstate a fact: the model once told Maya she already had a prerequisite she
+  lacked (10 of 10 runs). Giving the tool result as a sentence fixed that case; enrollment checks prerequisites in code either way.
 - **Trace files contain profile data** in plain text. Fine for made-up data, not for production.
 - After a failed request, the question has to be typed again.
 
