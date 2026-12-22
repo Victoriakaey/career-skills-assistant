@@ -46,3 +46,14 @@ def test_outside_a_turn_nothing_can_be_requested(make_session):
     session = make_session()                   # fail closed: no turn has said what the user asked for
     assert run_tool(session, "enroll_in_course", {"course_id": "C03"}).status == BLOCKED
     assert session.requested_course_ids == set()
+
+
+def test_approving_one_course_does_not_let_the_model_add_another(make_session, store):
+    """The approve path runs ask() too: the model cannot slip an unasked, unshown course into the panel."""
+    model = FakeModel(calls(("enroll_in_course", {"course_id": "C03"}), ("enroll_in_course", {"course_id": "C09"})),
+                      text("All done!"))
+    result = Agent(make_session(), chat_fn=model).approve_and_enroll(["C03"])
+    statuses = {c["args"]["course_id"]: c["status"] for c in result.trace.tool_calls("enroll_in_course")}
+    assert statuses == {"C03": "executed", "C09": BLOCKED}
+    assert result.needs_approval == []
+    assert [e["course_id"] for e in store.enrollments()] == ["C03"]

@@ -62,7 +62,7 @@ instructions every time, so the prompt asks and the code decides:
 | Rule | How code enforces it |
 |---|---|
 | Privacy | `get_my_profile()` has no employee parameter. The model cannot request a colleague's record. |
-| Consent | `enroll_in_course` runs only for course IDs the employee approved in the panel. The model can only ask for a course the employee asked about (by ID, title or skill, or one shown in the recommendations, plus prerequisites), so an injected posting cannot put a course in the approval panel. |
+| Consent | `enroll_in_course` runs only for course IDs the employee approved in the panel. The model can only ask for a course the employee asked about (by ID, title or skill, or one shown in the recommendations, plus prerequisites), so an injected posting cannot put a course in the approval panel unless the employee was already shown it as a recommendation. |
 | Honest status | While a course waits for approval, code writes the reply, so the model cannot claim it is done. |
 | No invented items | Every recommended course and job must have been returned by a tool in the same turn. |
 | Sensible advice | No skill they already have, no completed course, and every course must teach a recommended skill (or be a prerequisite of one that does). |
@@ -100,7 +100,7 @@ python -m tests.scenarios         # 11 test questions on the real model, 3 runs 
 python -m tests.scenarios --defense off
 ```
 
-Latest results on the real model (commit `f6718a9`, `results/2026-12-21T15-52-21.json`; intent routing with the defense off, `results/2026-12-21T15-36-00.json`, also 33/33):
+Latest results on the real model (commit `567449b`; the run recorded `f6718a9`, the same code before a rebase; `results/2026-12-21T15-52-21.json`; intent routing with the defense off, `results/2026-12-21T15-36-00.json`, also 33/33):
 
 | Test question | Expected behaviour | Pass |
 |---|---|---|
